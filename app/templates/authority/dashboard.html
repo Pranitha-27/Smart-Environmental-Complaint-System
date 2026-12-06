@@ -1,0 +1,127 @@
+{% extends "authority_base.html" %}
+{% block title %}Authority Dashboard · {{ APP_NAME }}{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <h1>{% if current_user.role == 'admin' %}All departments{% else %}{{ current_user.department.name if current_user.department else 'Unassigned staff' }}{% endif %}
+      — complaint queue</h1>
+  <a class="btn btn-outline" href="{{ url_for('authority.hotspots') }}">🗺️ Hotspot map</a>
+</div>
+
+{# ---- stat cards ---- #}
+<div class="stat-cards">
+  <div class="stat-card"><div class="stat-num">{{ cards.open }}</div><div class="lbl">open complaints</div></div>
+  <div class="stat-card"><div class="stat-num" style="color:var(--red)">{{ cards.high_open }}</div><div class="lbl">high priority open</div></div>
+  <div class="stat-card"><div class="stat-num" style="color:var(--green-dark)">{{ cards.resolved }}</div><div class="lbl">resolved</div></div>
+  <div class="stat-card"><div class="stat-num">{{ cards.avg_days }}</div><div class="lbl">avg. resolution (days)</div></div>
+</div>
+
+{# ---- filters (type, status, keyword, date range) ---- #}
+<form class="card form" method="get">
+  <div class="filter-grid">
+    <label>Type
+      <select class="input" name="type">
+        <option value="">All types</option>
+        {% for t in types %}<option value="{{ t }}" {{ 'selected' if filters.type == t }}>{{ t }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Status
+      <select class="input" name="status">
+        <option value="">All statuses</option>
+        {% for s in statuses %}<option value="{{ s }}" {{ 'selected' if filters.status == s }}>{{ s }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Area / keyword (searches description)
+      <input class="input" type="text" name="q" value="{{ filters.q }}" placeholder="e.g. lake, school, market…">
+    </label>
+    <label>From <input class="input" type="date" name="from" value="{{ filters.from }}"></label>
+    <label>To <input class="input" type="date" name="to" value="{{ filters.to }}"></label>
+    <div class="filter-actions">
+      <button class="btn" type="submit">Apply filters</button>
+      <a class="btn btn-outline" href="{{ url_for('authority.dashboard') }}">Reset</a>
+    </div>
+  </div>
+</form>
+
+{# ---- priority-ordered complaint table ---- #}
+<div class="table-scroll">
+<table class="table">
+  <thead>
+    <tr>
+      <th>Code</th><th>Type</th><th>Priority</th><th>Score</th><th>Status</th>
+      <th>Reports</th><th>Created</th><th>Flags</th><th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for c in items %}
+    <tr>
+      <td><b>{{ c.code }}</b></td>
+      <td>{{ c.final_type }}</td>
+      <td><span class="badge p-{{ c.priority_label|lower }}">{{ c.priority_label }}</span></td>
+      <td>{{ "%.2f"|format(c.priority_score) if c.priority_score is not none else "—" }}</td>
+      <td><span class="badge s-{{ c.status|lower|replace(' ', '-') }}">{{ c.status }}</span></td>
+      <td>{{ c.report_count }}</td>
+      <td class="small">{{ c.created_at|dtfmt }}</td>
+      <td class="small">
+        {% if c.needs_review %}<span class="badge badge-review">review</span>{% endif %}
+        {% if c.ai_override %}<span class="badge badge-dup">overridden</span>{% endif %}
+        {% if c.event_id %}<span class="badge badge-count">event</span>{% endif %}
+        {% if c.first_action_at is none and c.status == 'Submitted' %}
+          <span class="badge {{ 'p-high' if c.escalation_level else 'badge-review' }}">
+            {{ 'escalated L' ~ c.escalation_level if c.escalation_level else 'waiting' }}</span>
+        {% endif %}
+      </td>
+      <td><a class="btn btn-small btn-outline" href="{{ url_for('authority.complaint_admin', cid=c.id) }}">Manage</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="9" class="muted" style="text-align:center;padding:24px">
+      No complaints match these filters.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{# ---- charts ---- #}
+<div class="charts-grid">
+  <div class="card"><h2>Complaints by type</h2><canvas id="chartType" height="220"></canvas></div>
+  <div class="card"><h2>Complaints by status</h2><canvas id="chartStatus" height="220"></canvas></div>
+  <div class="card"><h2>Avg. resolution time (days)</h2><canvas id="chartAvg" height="220"></canvas></div>
+</div>
+
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script>
+  const chartData = {{ charts|tojson }};
+
+  new Chart(document.getElementById('chartType'), {
+    type: 'bar',
+    data: {
+      labels: Object.keys(chartData.by_type),
+      datasets: [{ label: 'complaints', data: Object.values(chartData.by_type),
+                   backgroundColor: '#1b7f4d' }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+
+  const statusColors = { 'Submitted': '#3a7bd6', 'Verified': '#2aa198', 'In Progress': '#e8a13a',
+                         'Resolved': '#1b7f4d', 'Rejected': '#d64545' };
+  new Chart(document.getElementById('chartStatus'), {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(chartData.by_status),
+      datasets: [{ data: Object.values(chartData.by_status),
+                   backgroundColor: Object.keys(chartData.by_status).map(s => statusColors[s] || '#888') }]
+    },
+    options: { plugins: { legend: { position: 'bottom' } } }
+  });
+
+  new Chart(document.getElementById('chartAvg'), {
+    type: 'bar',
+    data: {
+      labels: Object.keys(chartData.avg_resolution_days),
+      datasets: [{ label: 'days', data: Object.values(chartData.avg_resolution_days),
+                   backgroundColor: '#3a7bd6' }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+</script>
+{% endblock %}

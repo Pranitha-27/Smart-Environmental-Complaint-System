@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Smart Environmental Complaint System — report garbage dumping, water, air and noise pollution with a photo and GPS. AI classifies, prioritises and routes each complaint to the responsible department, with live status updates and an escalation ladder.">
+  <title>{% block title %}{{ APP_NAME }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌿</text></svg>">
+  <meta name="theme-color" content="#07432a">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+
+{% block nav %}
+<nav class="navbar">
+  <div class="container nav-inner">
+    <a class="brand" href="{{ url_for('main.index') }}"><span class="leaf">🌿</span> Smart Environmental Complaints</a>
+    <button class="nav-toggle" aria-label="Toggle menu"
+            onclick="document.querySelector('.nav-links').classList.toggle('open')">☰</button>
+    <div class="nav-links">
+      {% if current_user.is_authenticated %}
+        <a href="{{ url_for('main.index') }}">Home</a>
+        {% if current_user.is_staff %}
+          <a href="{{ url_for('authority.dashboard') }}">Dashboard</a>
+          <a href="{{ url_for('authority.hotspots') }}">Hotspots</a>
+          <a href="{{ url_for('authority.planned_events') }}">Events</a>
+        {% endif %}
+        <a href="{{ url_for('complaints.submit') }}">Submit Complaint</a>
+        <a href="{{ url_for('complaints.my_complaints') }}">My Complaints</a>
+        <a href="{{ url_for('main.notifications') }}">Notifications
+          {% if unread_count %}<span class="badge badge-new">{{ unread_count }}</span>{% endif %}
+        </a>
+        <span class="nav-user" data-initial="{{ current_user.name|trim|first|upper }}">{{ current_user.name }}</span>
+        <span class="nav-tag {{ 'nav-tag-staff' if current_user.is_staff }}">{{ current_user.role|title }}</span>
+        <a class="btn btn-outline btn-small" href="{{ url_for('auth.logout') }}">Logout</a>
+      {% else %}
+        <a href="{{ url_for('main.index') }}">Home</a>
+        <a href="{{ url_for('main.index') }}#directory">Departments</a>
+        <a href="{{ url_for('main.track') }}">🔎 Track</a>
+        <a href="{{ url_for('auth.portal_authority_login') }}">🏛️ Authority portal</a>
+        <a href="{{ url_for('auth.portal_citizen_login') }}">Login</a>
+        <a class="btn btn-small" href="{{ url_for('auth.portal_citizen_register') }}">Register</a>
+      {% endif %}
+    </div>
+  </div>
+</nav>
+{% endblock %}
+{% block content_pre %}{% endblock %}
+
+<main class="container main-content">
+  {# flash messages (success / error / info / warning) #}
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in msgs %}
+      <div class="flash flash-{{ cat }}">{{ msg }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  {% block content %}{% endblock %}
+</main>
+
+{% block footer %}
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <div class="footer-brand">🌿 {{ APP_NAME }}</div>
+      <p class="small" style="margin:0; max-width:380px">
+        A civic-tech platform where citizens report environmental problems with a photo,
+        description and GPS location. AI classifies and prioritises every report, removes
+        duplicates, routes it to the responsible department — and escalates if nobody acts.
+      </p>
+    </div>
+    <div>
+      <h4>Quick links</h4>
+      <a href="{{ url_for('main.index') }}#how">How it works</a>
+      <a href="{{ url_for('main.index') }}#directory">Departments</a>
+      <a href="{{ url_for('main.track') }}">Track a complaint</a>
+      {% if current_user.is_authenticated %}
+        <a href="{{ url_for('complaints.submit') }}">Submit a complaint</a>
+        <a href="{{ url_for('complaints.my_complaints') }}">Track my complaints</a>
+      {% else %}
+        <a href="{{ url_for('auth.portal_citizen_register') }}">Register as citizen</a>
+        <a href="{{ url_for('auth.portal_authority_login') }}">Authority portal</a>
+      {% endif %}
+    </div>
+    <div>
+      <h4>System status</h4>
+      <a href="{{ url_for('main.index') }}">AI text: {{ '✅ trained model' if ai_status.text == 'trained' else '⚠️ demo mode (rules)' }}</a>
+      <a href="{{ url_for('main.index') }}">AI image: {{ '✅ trained model' if ai_status.image == 'trained' else '⚠️ demo mode' }}</a>
+      <a>SMS / e-mail gateway: simulated in-app</a>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    {{ APP_NAME }} · student project · notifications are simulated · maps © OpenStreetMap contributors
+  </div>
+</footer>
+{% endblock %}
+
+<script>
+  // flash toasts auto-dismiss (errors stay until read)
+  document.querySelectorAll('.flash:not(.flash-error)').forEach(function (el) {
+    setTimeout(function () { el.classList.add('fade-out'); }, 6000);
+    el.addEventListener('transitionend', function () {
+      if (el.classList.contains('fade-out')) el.remove();
+    });
+  });
+</script>
+
+<script>
+  // ---------- scroll reveal ----------
+  const revealObs = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('in'); revealObs.unobserve(e.target); }
+    });
+  }, { threshold: 0.12 });
+  document.querySelectorAll('.reveal').forEach(function (el) { revealObs.observe(el); });
+
+  // ---------- animated stat counters ----------
+  function animateCount(el) {
+    const target = parseInt(el.dataset.count || '0', 10);
+    if (!target) { el.textContent = target; return; }
+    const dur = 1100, t0 = performance.now();
+    function tick(t) {
+      const p = Math.min((t - t0) / dur, 1);
+      el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3)));   // ease-out
+      if (p < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+  const countObs = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) { animateCount(e.target); countObs.unobserve(e.target); }
+    });
+  }, { threshold: 0.4 });
+  document.querySelectorAll('[data-count]').forEach(function (el) { countObs.observe(el); });
+
+  // ---------- impact progress ring ----------
+  document.querySelectorAll('.ring-fill').forEach(function (r) {
+    const pct = Math.max(0, Math.min(100, parseFloat(r.dataset.pct || '0')));
+    const len = 2 * Math.PI * parseFloat(r.getAttribute('r'));
+    r.style.strokeDasharray = len;
+    r.style.strokeDashoffset = len * (1 - pct / 100);
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Submit Complaint · {{ APP_NAME }}{% endblock %}
+{% block content %}
+{% if start_type %}
+<div class="flash flash-info">⚡ Quick report started for <b>{{ start_type }}</b> — the AI still
+  reads your description and photo, so describe freely.</div>
+{% endif %}
+<h1>Report an environmental issue</h1>
+
+{% if ai_status.image != 'trained' %}
+<div class="flash flash-info">📷 Image AI is in <b>demo mode</b> (model not trained yet) —
+  classification currently uses your description text and keyword rules.</div>
+{% endif %}
+
+<form class="card form" method="post" enctype="multipart/form-data" novalidate>
+  {{ form.hidden_tag() }}
+
+  <div class="field">
+    {{ form.description.label }}
+    {{ form.description(class="input", rows="4",
+        placeholder="Describe the problem: what, where exactly, since when… (10–1000 characters)") }}
+    {% for e in form.description.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+  </div>
+
+  <div class="field">
+    {{ form.photo.label }}
+    {{ form.photo(class="input input-file", accept="image/png,image/jpeg,image/webp") }}
+    <span class="muted small">JPG/PNG/WebP, max 5 MB. On phones this opens the camera.</span>
+    {% for e in form.photo.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+  </div>
+
+  <div class="field">
+    <label>Location <span class="muted small">(required)</span></label>
+    <div class="loc-row">
+      <button type="button" id="locate-btn" class="btn btn-outline">📍 Use my current location</button>
+      <span class="muted small">or click the map / drag the pin</span>
+    </div>
+    <div id="map" class="map-box"></div>
+    <div class="coord-row">
+      <label>Latitude
+        <input class="input" type="text" id="latitude" name="latitude"
+               value="{{ lat if lat is not none }}" inputmode="decimal">
+      </label>
+      <label>Longitude
+        <input class="input" type="text" id="longitude" name="longitude"
+               value="{{ lng if lng is not none }}" inputmode="decimal">
+      </label>
+    </div>
+    <span class="muted small">If GPS is unavailable, tap the map to place the pin manually.</span>
+  </div>
+
+  <button class="btn btn-primary btn-big" type="submit">Submit complaint</button>
+</form>
+
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+<script src="{{ url_for('static', filename='js/map_picker.js') }}"></script>
+<script>
+  var envMap = initEnvMap({ mapId: 'map', latId: 'latitude', lngId: 'longitude', editable: true });
+  document.getElementById('locate-btn').addEventListener('click', function () { locateMe(envMap); });
+</script>
+{% endblock %}

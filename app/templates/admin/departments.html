@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Departments · {{ APP_NAME }}{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <h1>Departments</h1>
+  <a class="btn btn-outline" href="{{ url_for('admin.overview') }}">← Admin overview</a>
+</div>
+
+<div class="detail-grid">
+  <div class="card">
+    <h2>Add a department</h2>
+    <form method="post" class="form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="create">
+      <div class="field"><label>Name</label>
+        <input class="input" name="name" required placeholder="e.g. Lake Restoration Cell"></div>
+      <div class="field"><label>Contact email</label>
+        <input class="input" type="email" name="email" placeholder="cell@demo.gov.in"></div>
+      <div class="field"><label>Contact phone</label>
+        <input class="input" name="phone" placeholder="1800-000-000"></div>
+      <button class="btn btn-primary" type="submit">Create department</button>
+    </form>
+    <p class="small muted">After creating a department, <b>issue its invite code</b> (button in
+      the table) and share it with the department's officers — they then register on the
+      <a href="{{ url_for('auth.register_authority') }}">Authority registration</a> page with
+      that code. Also assign complaint types on the
+      <a href="{{ url_for('admin.routing') }}">Routing</a> page.</p>
+  </div>
+
+  <div class="table-scroll">
+  <table class="table">
+    <thead><tr><th>Department</th><th>Open complaints</th><th>Invite code (officer signup)</th><th>Contact</th><th>Edit</th></tr></thead>
+    <tbody>
+      {% for d in depts %}
+      <tr>
+        <td><b>{{ d.name }}</b></td>
+        <td>{{ counts[d.id] }}</td>
+        <td>
+          {% if d.join_code %}<code class="mono">{{ d.join_code }}</code>{% else %}
+          <span class="muted small">not issued</span>{% endif %}
+          <form method="post" action="{{ url_for('admin.regenerate_invite_code', dept_id=d.id) }}"
+                style="margin-top:4px"
+                onsubmit="return confirm('Issue a NEW invite code for {{ d.name }}? The old code stops working.')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-small" type="submit">{{ "Rotate" if d.join_code else "Issue code" }}</button>
+          </form>
+        </td>
+        <td class="small">{{ d.email or "—" }}<div class="muted">{{ d.phone or "" }}</div></td>
+        <td>
+          <details>
+            <summary class="small" style="cursor:pointer">edit</summary>
+            <form method="post" class="form" style="margin-top:8px">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="edit">
+              <input type="hidden" name="dept_id" value="{{ d.id }}">
+              <input class="input" name="email" value="{{ d.email }}" placeholder="email" style="margin-bottom:6px">
+              <input class="input" name="phone" value="{{ d.phone }}" placeholder="phone" style="margin-bottom:6px">
+              <button class="btn btn-small" type="submit">Save</button>
+            </form>
+          </details>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endblock %}

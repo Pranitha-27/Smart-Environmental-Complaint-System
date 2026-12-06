@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Citizen registration · {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="auth-card card portal portal-citizen">
+  <div class="portal-head">
+    <span class="portal-icon">👤</span>
+    <h1>Create your citizen account</h1>
+    <p class="small muted">Free for every resident. Register to report environmental problems
+       with a photo and GPS location and to receive live SMS / e-mail updates at every step.</p>
+  </div>
+
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="field">{{ form.name.label }} {{ form.name(class="input") }}
+      {% for e in form.name.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</div>
+    <div class="field">{{ form.email.label }} {{ form.email(class="input", placeholder="you@example.com") }}
+      {% for e in form.email.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</div>
+    <div class="field">{{ form.phone.label }} {{ form.phone(class="input", placeholder="+91 9XXXXXXXXX") }}
+      <p class="small muted" style="margin-top:4px">📱 Your <b>actual mobile number</b> is used for
+        real SMS updates when a gateway is configured. Recommended.</p>
+      {% for e in form.phone.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</div>
+    <div class="field">{{ form.password.label }} {{ form.password(class="input", placeholder="min 6 characters") }}
+      {% for e in form.password.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</div>
+    <div class="field">{{ form.confirm.label }} {{ form.confirm(class="input") }}
+      {% for e in form.confirm.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</div>
+    <div class="field checkbox">{{ form.agree() }} {{ form.agree.label }}
+      {% for e in form.agree.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</div>
+    <button class="btn btn-primary btn-block" type="submit">Create citizen account</button>
+  </form>
+
+  <p class="muted small" style="margin-top:12px">Already registered?
+    <a href="{{ url_for('auth.portal_citizen_login') }}">Citizen login</a> ·
+    Department officer? <a href="{{ url_for('auth.register_authority') }}">Authority registration</a></p>
+</div>
+{% endblock %}

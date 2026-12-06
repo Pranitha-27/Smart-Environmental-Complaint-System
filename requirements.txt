@@ -1,0 +1,41 @@
+# Smart Environmental Complaint System - Python dependencies.
+# All free and open-source. Versions are PINNED for reproducible installs
+# (the app was tested with exactly these versions).
+#
+#   pip install -r requirements.txt
+#
+# NOTE: TensorFlow is only needed to TRAIN (or re-train) the image model and
+# to run image predictions. The app starts fine without it and falls back to
+# a clearly-labelled "demo mode" that classifies using the text model + rules.
+
+# --- web framework -----------------------------------------------------------
+Flask==3.1.3
+Flask-SQLAlchemy==3.1.1
+Flask-Login==0.6.3
+Flask-WTF==1.3.0
+email-validator==2.3.0
+Werkzeug==3.1.9
+Flask-Migrate==4.1.0          # professional DB migrations (Alembic)
+
+requests==2.33.0              # real SMS gateway calls (Twilio/Fast2SMS/MSG91)
+qrcode==8.2                   # QR receipts on complaint acknowledgements
+
+# --- production WSGI server (works on Windows AND Linux) ----------------------
+waitress==3.0.2
+
+# --- images / ML ---------------------------------------------------------------
+Pillow==12.3.0
+scikit-learn==1.6.1
+numpy==2.3.5
+joblib==1.5.3
+matplotlib==3.10.9            # evaluate.py metric plots
+
+# --- testing ---------------------------------------------------------------------
+pytest==9.0.3
+
+# --- image classifier -----------------------------------------------------------
+# The image model SHIPS TRAINED (models/image_model.keras), so TensorFlow is
+# needed at runtime for photo classification. The guard skips TensorFlow on
+# Python versions without wheels - the app then falls back to image demo mode
+# automatically. Re-training also uses this package.
+tensorflow-cpu==2.21.0; python_version >= "3.10" and python_version < "3.14"

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Citizen login · {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="auth-card card portal portal-citizen">
+  <div class="portal-head">
+    <span class="portal-icon">👤</span>
+    <h1>Citizen login</h1>
+    <p class="small muted">Report problems, track your complaints and get live SMS / e-mail updates.</p>
+  </div>
+
+  {% if target_role == 'citizen' %}
+  <div class="flash flash-warning">This entrance is for <b>citizens only</b>.
+    Department officers use the <a href="{{ url_for('auth.portal_authority_login') }}">Authority portal</a> instead.</div>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="field">{{ form.email.label }} {{ form.email(class="input", placeholder="you@example.com") }}
+      {% for e in form.email.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</div>
+    <div class="field">{{ form.password.label }} {{ form.password(class="input", placeholder="••••••••") }}
+      {% for e in form.password.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</div>
+    <button class="btn btn-primary btn-block" type="submit">Login as citizen</button>
+  </form>
+
+  <p class="muted small" style="margin-top:12px">New here?
+    <a href="{{ url_for('auth.portal_citizen_register') }}">Create your citizen account</a> — it takes a minute.</p>
+</div>
+{% endblock %}

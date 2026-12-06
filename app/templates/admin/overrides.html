@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Override audit log · {{ APP_NAME }}{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <h1>Override audit log</h1>
+  <a class="btn btn-outline" href="{{ url_for('admin.overview') }}">← Admin overview</a>
+</div>
+
+<p class="muted small">Every time a staff member overrules the AI (type or priority),
+  the change is recorded here — accountability for human decisions.</p>
+
+<div class="table-scroll">
+<table class="table">
+  <thead><tr><th>When</th><th>Complaint</th><th>Field</th><th>Old → New</th>
+      <th>Reason</th><th>Staff</th></tr></thead>
+  <tbody>
+    {% for o in items %}
+    <tr>
+      <td class="small">{{ o.created_at|dtfmt }}</td>
+      <td><a href="{{ url_for('authority.complaint_admin', cid=o.complaint_id) }}">
+        {{ o.complaint.code if o.complaint else o.complaint_id }}</a></td>
+      <td><span class="chip chip-small">{{ o.field }}</span></td>
+      <td>“{{ o.old_value }}” → <b>“{{ o.new_value }}”</b></td>
+      <td class="small">{{ o.reason or "—" }}</td>
+      <td class="small">{{ o.staff.name if o.staff else o.staff_id }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="muted" style="text-align:center;padding:24px">
+      No overrides logged yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}My Complaints · {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="impact-strip">
+  🌟 <b>Every report earns impact points.</b>
+  <a href="{{ url_for('main.my_impact') }}">See my impact →</a>
+</div>
+
+<div class="page-head">
+  <h1>My Complaints</h1>
+  <a class="btn btn-primary" href="{{ url_for('complaints.submit') }}">+ New complaint</a>
+</div>
+
+{% if not items %}
+  <div class="card empty-state">
+    <p>You have not submitted any complaints yet.</p>
+    <a class="btn btn-primary" href="{{ url_for('complaints.submit') }}">Submit your first complaint</a>
+  </div>
+{% else %}
+  <div class="cards-grid">
+    {% for c in items %}
+      <a class="card complaint-card" href="{{ url_for('complaints.detail', complaint_id=c.id) }}">
+        <div class="complaint-card-top">
+          {% if c.photo_url %}
+            <img class="thumb" src="{{ c.photo_url }}" alt="complaint photo">
+          {% else %}
+            <div class="thumb thumb-empty">📷</div>
+          {% endif %}
+          <div>
+            <b>{{ c.code }}</b>
+            <div class="muted small">{{ c.created_at|dtfmt }}</div>
+            <div class="small">{{ c.final_type }}</div>
+          </div>
+        </div>
+        <p class="small clamp">{{ c.description }}</p>
+        <div class="badge-row">
+          <span class="badge s-{{ c.status|lower|replace(' ', '-') }}">{{ c.status }}</span>
+          {% if c.is_duplicate %}
+            <span class="badge badge-dup">duplicate of {{ c.parent.code }}</span>
+          {% elif c.priority_label %}
+            <span class="badge p-{{ c.priority_label|lower }}">{{ c.priority_label }} priority</span>
+          {% endif %}
+          {% if c.needs_review %}<span class="badge badge-review">needs review</span>{% endif %}
+          {% if c.department %}
+            <span class="badge badge-count">🏛️ {{ c.department.name }}</span>
+          {% endif %}
+          {% if not c.is_duplicate %}
+            <span class="badge badge-count">{{ c.report_count }} report{{ 's' if c.report_count != 1 }}</span>
+          {% endif %}
+        </div>
+      </a>
+    {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

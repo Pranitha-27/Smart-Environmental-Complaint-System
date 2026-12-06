@@ -1,0 +1,29 @@
+{% extends "authority_base.html" %}
+{% block title %}Authority portal · {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="auth-card card portal portal-authority">
+  <div class="portal-head">
+    <span class="portal-icon">🏛️</span>
+    <h1>Authority portal</h1>
+    <p class="small muted">Department officers only. Work your priority queue, verify complaints
+       and update citizens — garbage dumping and pollution cases are pinned High priority until acted on.</p>
+  </div>
+
+  {% if target_role == 'authority' %}
+  <div class="flash flash-warning">This entrance is for <b>department officers only</b>.
+    Citizens use the <a href="{{ url_for('auth.portal_citizen_login') }}">citizen entrance</a> instead.</div>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="field">{{ form.email.label }} {{ form.email(class="input", placeholder="officer@department.gov.in") }}
+      {% for e in form.email.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</div>
+    <div class="field">{{ form.password.label }} {{ form.password(class="input", placeholder="••••••••") }}
+      {% for e in form.password.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</div>
+    <button class="btn btn-primary btn-block" type="submit">Enter officer workspace</button>
+  </form>
+
+  <p class="muted small" style="margin-top:12px">New officer in your department?
+    <a href="{{ url_for('auth.register_authority') }}">Register with your department's official invite code</a>.</p>
+</div>
+{% endblock %}

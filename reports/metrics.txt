@@ -1,0 +1,31 @@
+==============================================================
+TEXT MODEL  (TF-IDF + Logistic Regression)
+==============================================================
+dataset          : 1140 examples, 6 classes
+train/test split : 912 / 228  (stratified 80/20)
+accuracy         : 0.9956
+precision (macro): 0.9957
+recall    (macro): 0.9956
+F1        (macro): 0.9956
+
+Confusion matrix (rows = true, columns = predicted):
+                  Air Pollutio     Irrelevant   Noise Pollut   Sewage Overf   Waste Dumpin   Water Pollut
+   Air Pollution             38              0              0              0              0              0
+      Irrelevant              0             37              0              0              0              1
+ Noise Pollution              0              0             38              0              0              0
+ Sewage Overflow              0              0              0             38              0              0
+   Waste Dumping              0              0              0              0             38              0
+ Water Pollution              0              0              0              0              0             38
+
+saved: reports/text_confusion_matrix.png, reports/text_f1_per_class.png
+
+==============================================================
+IMAGE MODEL  (MobileNetV2 transfer learning)
+==============================================================
+classes          : ['Air Pollution', 'Irrelevant', 'Noise Pollution', 'Sewage Overflow', 'Waste Dumping', 'Water Pollution']
+val examples     : 240
+accuracy         : 1.0000
+precision (macro): 1.0000
+recall    (macro): 1.0000
+F1        (macro): 1.0000
+saved: reports/image_confusion_matrix.png

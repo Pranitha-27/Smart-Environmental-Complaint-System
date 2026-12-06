@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+{% block title %}{{ c.code }} · {{ APP_NAME }}{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <h1>{{ c.code }} <span class="badge s-{{ c.status|lower|replace(' ', '-') }}">{{ c.status }}</span></h1>
+  <div>
+    {% if current_user.is_staff %}
+      <a class="btn btn-small" href="{{ url_for('authority.complaint_admin', cid=c.id) }}">Manage (staff view)</a>
+    {% endif %}
+    <a class="btn btn-outline" href="{{ url_for('complaints.my_complaints') }}">← My Complaints</a>
+  </div>
+</div>
+
+<div id="live-banner" class="flash flash-success" style="display:none"></div>
+
+{% set _steps = ['Submitted', 'Verified', 'In Progress', 'Resolved'] %}
+{% if c.status != 'Rejected' and not c.is_duplicate %}
+<div class="card stepper-card">
+  <div class="stepper">
+    {% for s in _steps %}
+    {% set idx = loop.index0 %}
+    {% set cur = _steps.index(c.status) if c.status in _steps else 0 %}
+    <div class="step-node {{ 'done' if idx < cur or c.status == 'Resolved' }} {{ 'current' if s == c.status }}">
+      <span class="dot">{{ '✓' if idx < cur or c.status == 'Resolved' else idx + 1 }}</span>
+      <span class="lbl">{{ s }}</span>
+    </div>
+    {% if not loop.last %}<div class="step-line {{ 'done' if idx < cur }}"></div>{% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% elif c.status == 'Rejected' %}
+<div class="card stepper-card"><span class="badge s-rejected">Rejected — see remarks below</span></div>
+{% endif %}
+
+{% if c.status == 'Resolved' and not c.is_duplicate and c.citizen_id == current_user.id %}
+  {% if c.resolution_feedback is none %}
+  <section class="card celebrate">
+    <div class="confetti" aria-hidden="true"><span>🎉</span><span>✨</span><span>🎊</span><span>✨</span><span>🎉</span></div>
+    <h2>🎉 The department marked {{ c.code }} as <b>Resolved</b>!</h2>
+    <p>Was the problem <b>actually fixed on the ground</b>? Your answer keeps the
+       system honest — and earns you <b>+10 impact points</b>.</p>
+    <form method="post" action="{{ url_for('complaints.feedback', complaint_id=c.id) }}" class="fb-row">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-primary" name="verdict" value="confirmed">✅ Yes, it's fixed</button>
+      <button class="btn btn-outline" name="verdict" value="not_fixed">❌ Not fixed — reopen it</button>
+    </form>
+  </section>
+  {% elif c.resolution_feedback == 'confirmed' %}
+  <div class="flash flash-success">✅ You confirmed this fix — +10 impact points recorded. Thank you for closing the loop!</div>
+  {% else %}
+  <div class="flash flash-warning">🔁 You reopened this complaint (not fixed). The department has been notified and the SLA clock restarted — track it below.</div>
+  {% endif %}
+{% endif %}
+
+<section class="card">
+  <h2>📋 Official registration &amp; referral proof</h2>
+  <div class="detail-grid">
+    <div>
+      <p class="small">✅ <b>Registered in the system:</b> {{ c.code }} on
+        {{ c.created_at.strftime('%d %b %Y, %H:%M') }} — priority
+        <b>{{ c.priority_label }}</b>, routed to 🏛️
+        <b>{{ c.department.name if c.department else 'Unassigned' }}</b>.</p>
+      {% if c.acked_by %}
+        <p class="small">👀 <b>Authorities are looking at it:</b> acknowledged by
+          {{ c.acked_by }} on {{ c.first_action_at.strftime('%d %b %Y, %H:%M') if c.first_action_at }}.
+          The SLA clock stopped at acknowledgement.</p>
+      {% else %}
+        <p class="small muted">⏳ Not yet opened by the department — automatic reminders and
+          escalation are active until someone acts.</p>
+      {% endif %}
+      {% if referrals %}
+      <p class="small" style="margin-top:6px"><b>Government referrals — quote these on the
+        official portals / helplines:</b></p>
+      <ul class="plain-list">
+        {% for r in referrals %}
+        <li class="small">🏛️ <b>{{ r.agency }}</b> — ref <code class="mono">{{ r.reference }}</code>
+          {% if r.status == 'forwarded' %}<span class="badge s-verified">forwarded</span>
+          {% else %}<span class="badge badge-review">prepared</span>{% endif %}
+          <br><a href="{{ r.portal_url }}" target="_blank" rel="noopener">{{ r.portal_url }}</a>
+          <span class="muted">· {{ r.helpline }}</span></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+    <div style="text-align:center">
+      <img src="{{ url_for('complaints.qr_code', complaint_id=c.id) }}"
+           alt="Public tracking QR" width="150" height="150"
+           style="border:1px solid var(--line);border-radius:8px">
+      <p class="small muted">Scan / share this — anyone can verify your complaint's live
+        status on the public tracking page (no login needed).</p>
+      <a class="btn btn-outline btn-small" target="_blank" rel="noopener"
+         href="{{ url_for('main.track_code', code=c.code) }}">🔗 Open public receipt</a>
+    </div>
+  </div>
+</section>
+
+{% if c.is_duplicate %}
+  <div class="flash flash-info">This report was grouped as a <b>duplicate</b> of
+    <a href="{{ url_for('complaints.detail', complaint_id=c.parent.id) }}">{{ c.parent.code }}</a>.
+    Its report count was increased instead of opening a new case.</div>
+{% endif %}
+
+{% if event_info %}
+  <div class="flash {{ 'flash-info' if event_info.active else 'flash-warning' }}">
+    🔊 <b>Cause of this noise identified:</b> registered {{ event_info.category }}
+    “{{ event_info.name }}”.
+    {% if event_info.active %}
+      Permitted until <b>{{ event_info.end|dtfmt }}</b>
+      ({{ event_info.remaining }}). The complaint will be auto-closed when the
+      event ends unless the noise continues.
+    {% else %}
+      The event has ended ({{ event_info.end|dtfmt }}). If the noise continues,
+      please report again — it will be escalated.
+    {% endif %}
+    {% if event_info.notes %}<div class="small">{{ event_info.notes }}</div>{% endif %}
+  </div>
+{% elif c.final_type == 'Noise Pollution' and not c.is_duplicate %}
+  <div class="flash flash-info">⏱️ Noise complaints are <b>time-sensitive</b>: they are
+    typically verified within {{ noise_sla_hours }} hours. No planned event is
+    registered in this area right now — if a cause is identified later, this page
+    will be updated automatically.</div>
+{% endif %}
+
+<div class="detail-grid">
+
+  <div class="card">
+    <h2>Reported issue</h2>
+    <p>{{ c.description }}</p>
+    {% if c.photo_url %}
+      <img class="photo-full" src="{{ c.photo_url }}" alt="complaint photo">
+    {% else %}
+      <p class="muted small">No photo attached.</p>
+    {% endif %}
+    <p class="small"><b>Reported by:</b> {{ c.citizen.name }} · <b>On:</b> {{ c.created_at|dtfmt }}</p>
+    <div id="map" class="map-box map-small"></div>
+    <p class="small">📍 <span id="coords-text">{{ "%.6f"|format(c.latitude) }}, {{ "%.6f"|format(c.longitude) }}</span>
+      <button type="button" class="btn btn-small btn-outline" id="copy-coords">Copy</button></p>
+    <p class="small">
+      <a class="btn btn-small" target="_blank" rel="noopener"
+         href="https://www.google.com/maps?q={{ '%.6f'|format(c.latitude) }},{{ '%.6f'|format(c.longitude) }}">🗺️ Open in Google Maps</a>
+      <a class="btn btn-small btn-outline" target="_blank" rel="noopener"
+         href="https://www.openstreetmap.org/?mlat={{ c.latitude }}&mlon={{ c.longitude }}#map=17/{{ c.latitude }}/{{ c.longitude }}">🌍 OpenStreetMap</a>
+    </p>
+    <script>
+      document.getElementById('copy-coords').addEventListener('click', function () {
+        navigator.clipboard.writeText(document.getElementById('coords-text').textContent)
+          .then(function () { this.textContent = 'Copied!'; }.bind(this));
+      });
+    </script>
+    <p class="small"><b>Routed to:</b>
+      {% if c.department %}🏛️ {{ c.department.name }}{% else %}Unassigned{% endif %}</p>
+    {% if routing_note %}<p class="small muted">ℹ️ {{ routing_note }}</p>{% endif %}
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>AI analysis
+        {% if c.needs_review %}<span class="badge badge-review">needs manual review</span>{% endif %}
+      </h2>
+      <p class="small">
+        <b>Predicted type:</b> {{ c.final_type }}
+        ({{ "%.0f"|format((c.final_confidence or 0) * 100) }}% confidence,
+        source: {{ c.prediction_source|replace('_', ' ') }})
+      </p>
+      {% if c.is_duplicate %}
+        <p class="small muted">Priority is managed on the parent case {{ c.parent.code }}.</p>
+      {% elif c.priority_score is not none %}
+        <h3>Why this priority? — score {{ "%.2f"|format(c.priority_score) }}
+          → <span class="badge p-{{ c.priority_label|lower }}">{{ c.priority_label }}</span></h3>
+        {% set parts = [
+          ('Severity (40%)', c.severity_score),
+          ('Location sensitivity (30%)', c.location_sensitivity),
+          ('Nearby reports (20%)', c.report_count_factor),
+          ('Text urgency (10%)', c.text_urgency),
+        ] %}
+        {% for name, val in parts %}
+          {% if val is not none %}
+          <div class="bar-row">
+            <span class="bar-label">{{ name }}</span>
+            <div class="bar"><span style="width: {{ (val * 100)|round|int }}%"></span></div>
+            <span class="bar-val">{{ "%.2f"|format(val) }}</span>
+          </div>
+          {% endif %}
+        {% endfor %}
+        {% if c.matched_keywords %}
+          <p class="small">Urgency keywords found:
+            {% for kw in c.matched_keywords.split(',') if kw %}
+              <span class="chip chip-small">{{ kw }}</span>
+            {% endfor %}
+          </p>
+        {% endif %}
+        {% if c.location_sensitivity is not none and not c.is_duplicate %}
+          <p class="small muted">Location sensitivity considers the nearest
+          school / hospital / water body within {{ 500 }} m.</p>
+        {% endif %}
+      {% endif %}
+    </div>
+
+    {% if not c.is_duplicate %}
+    <div class="card">
+      <h2>Attention & escalation</h2>
+      {% if c.first_action_at %}
+        <p class="small">✅ <b>Seen by the department</b>
+          ({{ c.acked_by or 'staff' }} on {{ c.first_action_at|dtfmt }}) —
+          it is in the handling queue.</p>
+      {% else %}
+        {% if sla_due %}
+          <p class="small">⏱️ The department must take first action by
+            <b>{{ sla_due|dtfmt }}</b>{% if sla_overdue %}
+            — <span class="badge p-high">overdue</span>{% endif %}.</p>
+        {% endif %}
+        {% if c.reminder_count %}
+          <p class="small">📣 Reminders sent: <b>{{ c.reminder_count }}/{{ reminder_limit }}</b>.
+            At {{ reminder_limit }} the case moves to the Escalation Desk
+            automatically.</p>
+        {% endif %}
+        {% if c.escalation_level %}
+          <p class="small">🚨 Escalation level: <b>{{ c.escalation_level }}/3</b>
+            {% if c.escalation_level >= 2 %}(Escalation Desk alerted){% endif %}.</p>
+        {% endif %}
+        {% if c.status == 'Submitted' %}
+        <form method="post" action="{{ url_for('complaints.remind', complaint_id=c.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-outline" type="submit">📣 Remind the department
+            <span class="small">(allowed once every {{ reminder_cooldown_h }} h)</span></button>
+        </form>
+        {% endif %}
+      {% endif %}
+      {% if c.escalation_level >= 3 %}
+        <p class="small muted">This case is now with the
+          <b>Escalation Desk</b> and will be handled directly by the
+          administration.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h2>Status timeline</h2>
+      <ul class="timeline">
+        {% for h in c.history %}
+          <li class="{{ 'current' if loop.last }}">
+            <b>{{ h.status }}</b>
+            <span class="muted small"> · {{ h.created_at|dtfmt }} · by {{ h.changed_by }}</span>
+            {% if h.remark %}<div class="small">{{ h.remark }}</div>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+      {% if c.status == 'Resolved' and c.resolved_at %}
+        <p class="small muted">✅ Resolved on {{ c.resolved_at|dtfmt }}</p>
+      {% endif %}
+      {% if not c.is_duplicate %}
+        <p class="small"><b>Reports for this case:</b> {{ c.report_count }}</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+<script src="{{ url_for('static', filename='js/map_picker.js') }}"></script>
+<script>
+  document.getElementById('latitude').id = 'd-lat';
+  document.getElementById('longitude').id = 'd-lng';
+  initEnvMap({ mapId: 'map', latId: 'd-lat', lngId: 'd-lng', editable: false });
+</script>
+
+{# ---- live updates: poll the JSON feed so authority actions (which also
+        fire SMS + email instantly) appear here without a refresh ---- #}
+<script>
+(function () {
+  let lastId = {{ latest_history_id }};
+  const banner = document.getElementById('live-banner');
+  const list = document.querySelector('.timeline');
+
+  async function poll() {
+    try {
+      const r = await fetch('{{ url_for("complaints.updates", complaint_id=c.id) }}',
+                            { headers: { 'Accept': 'application/json' } });
+      if (!r.ok) return;
+      const d = await r.json();
+      if (d.latest_id === lastId) return;
+
+      // append timeline entries newer than what we rendered
+      const fresh = d.entries.filter(function (e) { return e.id > lastId; });
+      fresh.forEach(function (e) {
+        const li = document.createElement('li');
+        li.innerHTML = '<b>' + e.status + '</b>' +
+          '<span class="muted small"> · ' + e.at + ' · by ' + e.by + '</span>' +
+          (e.remark ? '<div class="small">' + e.remark + '</div>' : '');
+        if (list) list.appendChild(li);
+      });
+      lastId = d.latest_id;
+
+      if (fresh.length) {
+        const last = fresh[fresh.length - 1];
+        banner.style.display = 'block';
+        banner.innerHTML = '🔔 <b>Live update</b> — ' + d.code +
+          ' is now <b>' + last.status + '</b>' +
+          (last.remark ? ' · ' + last.remark : '') +
+          '. SMS and email notifications were sent instantly.';
+        list && list.lastElementChild && list.lastElementChild.classList.add('current');
+        document.querySelector('.timeline li.current') &&
+          document.querySelector('.timeline li.current').classList.remove('current');
+      }
+    } catch (err) { /* offline: silently retry on the next tick */ }
+  }
+  setInterval(poll, 10000);      // every 10 seconds
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block body_class %}portal-authority{% endblock %}
+
+{% block title %}Authority Portal · {{ APP_NAME }}{% endblock %}
+
+{# The authority portal is a COMPLETELY separate interface: government navy
+   + gold branding, its own navigation, and no citizen links at all. #}
+{% block nav %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block content_pre %}
+<div class="auth-gov-strip">Official use only · Department complaint portal</div>
+<nav class="navbar portal-nav">
+  <div class="container nav-inner">
+    <a class="brand" href="{{ url_for('authority.dashboard') }}">🏛️ Authority Portal</a>
+    <button class="nav-toggle" aria-label="Toggle menu"
+            onclick="document.querySelector('.nav-links').classList.toggle('open')">☰</button>
+    <div class="nav-links">
+      {% if current_user.is_authenticated and current_user.is_staff %}
+        <a href="{{ url_for('authority.dashboard') }}">Dashboard</a>
+        <a href="{{ url_for('authority.hotspots') }}">Hotspots</a>
+        <a href="{{ url_for('authority.planned_events') }}">Events</a>
+        <a href="{{ url_for('main.notifications') }}">Notifications
+          {% if unread_count %}<span class="badge badge-new">{{ unread_count }}</span>{% endif %}
+        </a>
+        <span class="nav-user" data-initial="{{ current_user.name|trim|first|upper }}">{{ current_user.name }}</span>
+        <span class="nav-tag nav-tag-staff">{{ current_user.department.name if current_user.department else "Staff" }}</span>
+        <a class="btn btn-small" style="background:var(--accent);color:#33260a" href="{{ url_for('auth.logout') }}">Logout</a>
+      {% endif %}
+    </div>
+  </div>
+</nav>
+{% endblock %}

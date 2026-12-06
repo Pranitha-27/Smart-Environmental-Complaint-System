@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Administrator login · {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="auth-card card portal portal-admin">
+  <div class="portal-head">
+    <span class="portal-icon">🛡️</span>
+    <h1>Administrator login</h1>
+    <p class="small muted">Manage departments, invite codes, users, routing rules and monitor
+       the escalation ladder. The administrator account is created once via the
+       <a href="{{ url_for('auth.setup') }}">first-time setup</a>.</p>
+  </div>
+
+  {% if target_role == 'admin' %}
+  <div class="flash flash-warning">This entrance is for <b>administrators only</b>. Department officers use the
+    <a href="{{ url_for('auth.portal_authority_login') }}">Authority portal</a>; citizens the
+    <a href="{{ url_for('auth.portal_citizen_login') }}">citizen entrance</a>.</div>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="field">{{ form.email.label }} {{ form.email(class="input", placeholder="admin@yourcity.gov.in") }}
+      {% for e in form.email.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</div>
+    <div class="field">{{ form.password.label }} {{ form.password(class="input", placeholder="••••••••") }}
+      {% for e in form.password.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</div>
+    <button class="btn btn-primary btn-block" type="submit">Enter admin console</button>
+  </form>
+
+  <p class="muted small" style="margin-top:12px">First time here and no admin exists?
+    <a href="{{ url_for('auth.setup') }}">Run the one-time setup wizard</a>.</p>
+</div>
+{% endblock %}

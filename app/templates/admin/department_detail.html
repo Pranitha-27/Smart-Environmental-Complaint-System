@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ dept.name }} queue · {{ APP_NAME }}{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <h1>{{ dept.name }} — complaint queue</h1>
+  <a class="btn btn-outline" href="{{ url_for('admin.overview') }}">← Admin overview</a>
+</div>
+
+<div class="stats-row">
+  <div class="stat"><b>{{ items|length }}</b><span>total cases</span></div>
+  <div class="stat"><b>{{ open_count }}</b><span>open</span></div>
+  <div class="stat"><b>{{ high_open }}</b><span>high priority open</span></div>
+  <div class="stat"><b>{{ staff|length }}</b><span>staff accounts</span></div>
+</div>
+
+{% if staff %}
+<div class="card">
+  <b class="small">Authority accounts in this department:</b>
+  {% for s in staff %}
+    <span class="chip chip-small">{{ s.name }} ({{ s.email }}){% if not s.is_active %} · deactivated{% endif %}</span>
+  {% endfor %}
+  <span class="small muted"> manage them on the
+    <a href="{{ url_for('admin.users') }}">Users</a> page</span>
+</div>
+{% endif %}
+
+<div class="table-scroll">
+<table class="table">
+  <thead>
+    <tr><th>Code</th><th>Type</th><th>Priority</th><th>Status</th>
+        <th>Reports</th><th>Citizen</th><th>Created</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for c in items %}
+    <tr>
+      <td><b>{{ c.code }}</b></td>
+      <td>{{ c.final_type }}</td>
+      <td><span class="badge p-{{ c.priority_label|lower }}">{{ c.priority_label }}</span></td>
+      <td><span class="badge s-{{ c.status|lower|replace(' ', '-') }}">{{ c.status }}</span></td>
+      <td>{{ c.report_count }}</td>
+      <td class="small">{{ c.citizen.name }}<div class="muted">{{ c.citizen.email }}</div></td>
+      <td class="small">{{ c.created_at|dtfmt }}</td>
+      <td><a class="btn btn-small" href="{{ url_for('authority.complaint_admin', cid=c.id) }}">Open & address</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="8" class="muted" style="text-align:center;padding:24px">
+      No complaints routed to this department yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<p class="small muted">“Open & address” opens the staff view where the status can be
+  updated with remarks — the citizen is automatically notified.</p>
+{% endblock %}

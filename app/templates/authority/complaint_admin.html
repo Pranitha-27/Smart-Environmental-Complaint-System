@@ -1,0 +1,166 @@
+{% extends "authority_base.html" %}
+{% block title %}Manage {{ c.code }} · {{ APP_NAME }}{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <h1>{{ c.code }}
+    <span class="badge s-{{ c.status|lower|replace(' ', '-') }}">{{ c.status }}</span>
+    {% if c.priority_label %}<span class="badge p-{{ c.priority_label|lower }}">{{ c.priority_label }}</span>{% endif %}
+    {% if c.needs_review %}<span class="badge badge-review">needs review</span>{% endif %}
+    {% if c.ai_override %}<span class="badge badge-dup">overridden</span>{% endif %}
+  </h1>
+  <a class="btn btn-outline" href="{{ url_for('authority.dashboard') }}">← Dashboard</a>
+</div>
+
+<div class="detail-grid">
+  <div>
+    <div class="card">
+      <h2>Reported issue</h2>
+      <p>{{ c.description }}</p>
+      {% if c.photo_url %}<img class="photo-full" src="{{ c.photo_url }}" alt="complaint photo">
+      {% else %}<p class="muted small">No photo attached.</p>{% endif %}
+      <p class="small"><b>Citizen:</b> {{ c.citizen.name }} · {{ c.citizen.email }}
+        {% if c.citizen.phone %} · {{ c.citizen.phone }}{% endif %}</p>
+      <p class="small"><b>Submitted:</b> {{ c.created_at|dtfmt }}</p>
+      <div id="map" class="map-box map-small"></div>
+      <p class="small muted">📍 {{ "%.6f"|format(c.latitude) }}, {{ "%.6f"|format(c.longitude) }}</p>
+      <p class="small">
+        <a class="btn btn-small" target="_blank" rel="noopener"
+           href="https://www.google.com/maps?q={{ '%.6f'|format(c.latitude) }},{{ '%.6f'|format(c.longitude) }}">🗺️ Open in Google Maps</a>
+        <a class="btn btn-small btn-outline" target="_blank" rel="noopener"
+           href="https://www.openstreetmap.org/?mlat={{ c.latitude }}&mlon={{ c.longitude }}#map=17/{{ c.latitude }}/{{ c.longitude }}">🌍 OpenStreetMap</a>
+      </p>
+      <p class="small"><b>Routed to:</b>
+        {% if c.department %}🏛️ {{ c.department.name }}{% else %}<b>Unassigned</b>{% endif %}</p>
+      {% if note %}<p class="small muted">ℹ️ {{ note }}</p>{% endif %}
+      {% if c.event %}
+        <p class="small">🔊 <b>Linked event:</b> {{ c.event.name }}
+          ({{ c.event.category|replace('_',' ') }}), permitted until
+          {{ c.event.end_time|dtfmt }} —
+          <a href="{{ url_for('authority.planned_events') }}">manage events</a></p>
+      {% endif %}
+    </div>
+
+    {% if c.duplicates %}
+    <div class="card">
+      <h2>Merged duplicate reports ({{ c.duplicates|length }})</h2>
+      <ul class="plain-list">
+        {% for d in c.duplicates %}
+        <li class="small">🔗 <b>{{ d.code }}</b> — reported {{ d.created_at|dtfmt }}
+          by {{ d.citizen.name }}: <span class="muted">{{ d.description[:80] }}{% if d.description|length > 80 %}…{% endif %}</span></li>
+        {% endfor %}
+      </ul>
+      <p class="small muted">Reports within {{ 100 }} m and 7 days are grouped under this case;
+        each merge raised the report count and the priority.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>AI analysis
+        {% if c.ai_override %}<span class="badge badge-dup">overridden by staff</span>{% endif %}
+      </h2>
+      <p class="small"><b>Type:</b> {{ c.final_type }}
+        ({{ "%.0f"|format((c.final_confidence or 0) * 100) }}% confidence,
+        source: {{ c.prediction_source|replace('_', ' ') }})</p>
+      {% if c.priority_score is not none %}
+        <h3>Why this priority? — score {{ "%.2f"|format(c.priority_score) }}</h3>
+        {% set parts = [
+          ('Severity (40%)', c.severity_score),
+          ('Location sensitivity (30%)', c.location_sensitivity),
+          ('Nearby reports (20%)', c.report_count_factor),
+          ('Text urgency (10%)', c.text_urgency),
+        ] %}
+        {% for name, val in parts %}
+          {% if val is not none %}
+          <div class="bar-row">
+            <span class="bar-label">{{ name }}</span>
+            <div class="bar"><span style="width: {{ (val * 100)|round|int }}%"></span></div>
+            <span class="bar-val">{{ "%.2f"|format(val) }}</span>
+          </div>
+          {% endif %}
+        {% endfor %}
+        {% if c.matched_keywords %}
+          <p class="small">Urgency keywords:
+            {% for kw in c.matched_keywords.split(',') if kw %}<span class="chip chip-small">{{ kw }}</span>{% endfor %}</p>
+        {% endif %}
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Update status</h2>
+      <form method="post"
+            action="{{ url_for('authority.update_status', cid=c.id) }}" class="form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label>New status</label>
+          <select class="input" name="status">
+            {% for s in statuses %}
+              <option value="{{ s }}" {{ 'selected' if s == c.status }}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label>Remarks (visible to the citizen)</label>
+          <textarea class="input" name="remark" rows="2"
+            placeholder="e.g. Field team inspected, cleanup scheduled tomorrow"></textarea>
+        </div>
+        <button class="btn btn-primary" type="submit">Save & notify citizen</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Override AI decision</h2>
+      <p class="small muted">Wrong type or unfair priority? Override it — every override
+        is written to the audit log (OverrideLog).</p>
+      <form method="post"
+            action="{{ url_for('authority.override', cid=c.id) }}" class="form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label>Corrected type <span class="muted small">(currently: {{ c.final_type }})</span></label>
+          <select class="input" name="type">
+            <option value="">— keep current —</option>
+            {% for t in types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label>Corrected priority <span class="muted small">(currently: {{ c.priority_label or '—' }})</span></label>
+          <select class="input" name="priority">
+            <option value="">— keep current —</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Reason</label>
+          <input class="input" type="text" name="reason" placeholder="e.g. Image shows sewage, not waste">
+        </div>
+        <button class="btn" type="submit">Save override</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Status timeline</h2>
+      <ul class="timeline">
+        {% for h in c.history %}
+          <li class="{{ 'current' if loop.last }}">
+            <b>{{ h.status }}</b>
+            <span class="muted small"> · {{ h.created_at|dtfmt }} · by {{ h.changed_by }}</span>
+            {% if h.remark %}<div class="small">{{ h.remark }}</div>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+<script src="{{ url_for('static', filename='js/map_picker.js') }}"></script>
+<script>
+  document.getElementById('latitude').id = 'd-lat';
+  document.getElementById('longitude').id = 'd-lng';
+  initEnvMap({ mapId: 'map', latId: 'd-lat', lngId: 'd-lng', editable: false });
+</script>
+{% endblock %}

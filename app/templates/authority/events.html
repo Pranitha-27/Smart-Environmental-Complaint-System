@@ -1,0 +1,94 @@
+{% extends "authority_base.html" %}
+{% block title %}Planned Events · {{ APP_NAME }}{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <h1>Planned events <span class="muted small">(time-sensitive noise handling)</span></h1>
+  <a class="btn btn-outline" href="{{ url_for('authority.dashboard') }}">← Dashboard</a>
+</div>
+
+<p class="muted small">Noise complaints are <b>temporary</b> and often have a permitted
+  cause — a festival, procession, roadshow or construction work. Register such events
+  here: any noise complaint inside the event's <b>area and time window</b> is
+  automatically linked, the citizen is told the <b>cause</b> and <b>how long it will
+  last</b>, and linked complaints are <b>auto-closed</b> when the event ends. Registering
+  an event after complaints arrived also explains them retroactively.</p>
+
+<div class="detail-grid">
+  <div class="card">
+    <h2>Register an event</h2>
+    <form method="post" class="form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field">
+        <label>Event name</label>
+        <input class="input" name="name" required placeholder="e.g. Diwali celebrations, Temple car festival">
+      </div>
+      <div class="field">
+        <label>Category</label>
+        <select class="input" name="category">
+          {% for cat in categories %}<option value="{{ cat }}">{{ cat|replace('_', ' ') }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label>Centre of the noise zone</label>
+        <div class="coord-row">
+          <label>Latitude <input class="input" name="latitude" required inputmode="decimal" placeholder="12.9716"></label>
+          <label>Longitude <input class="input" name="longitude" required inputmode="decimal" placeholder="77.5946"></label>
+        </div>
+        <label class="small muted" style="font-weight:400;margin-top:6px">Radius in metres
+          <input class="input" name="radius_m" type="number" value="{{ default_radius }}" min="50" max="5000"></label>
+      </div>
+      <div class="field">
+        <label>Starts (local date &amp; time)</label>
+        <input class="input" type="datetime-local" name="start_time" required>
+      </div>
+      <div class="field">
+        <label>Ends (local date &amp; time)</label>
+        <input class="input" type="datetime-local" name="end_time" required>
+      </div>
+      <div class="field">
+        <label>Notes shown to citizens</label>
+        <input class="input" name="notes" placeholder="e.g. Permitted fireworks 6–11 PM near the temple ground">
+      </div>
+      <button class="btn btn-primary" type="submit">Register event</button>
+    </form>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>🔵 Active now ({{ active|length }})</h2>
+      {% for e in active %}
+        <div class="event-item">
+          <b>{{ e.name }}</b> <span class="chip chip-small">{{ e.category|replace('_',' ') }}</span><br>
+          <span class="small muted">until {{ e.end_time|dtfmt }} · radius {{ e.radius_m }} m ·
+            by {{ e.created_by }}</span>
+          <form method="post" action="{{ url_for('authority.end_event', eid=e.id) }}" style="display:inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-small btn-outline" type="submit">End now</button>
+          </form>
+        </div>
+      {% else %}<p class="muted small">No active events.</p>{% endfor %}
+    </div>
+
+    <div class="card">
+      <h2>🔜 Upcoming ({{ upcoming|length }})</h2>
+      {% for e in upcoming %}
+        <div class="event-item">
+          <b>{{ e.name }}</b> <span class="chip chip-small">{{ e.category|replace('_',' ') }}</span><br>
+          <span class="small muted">{{ e.start_time|dtfmt }} → {{ e.end_time|dtfmt }} ·
+            radius {{ e.radius_m }} m</span>
+        </div>
+      {% else %}<p class="muted small">Nothing scheduled.</p>{% endfor %}
+    </div>
+
+    <div class="card">
+      <h2>✅ Ended (last {{ ended|length }})</h2>
+      {% for e in ended %}
+        <div class="event-item">
+          <b>{{ e.name }}</b> <span class="small muted">ended {{ e.end_time|dtfmt }}</span>
+        </div>
+      {% else %}<p class="muted small">No ended events yet.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

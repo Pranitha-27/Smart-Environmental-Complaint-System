@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Register · {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="auth-card card">
+  <h1>Create citizen account</h1>
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="field">
+      {{ form.name.label }} {{ form.name(class="input", placeholder="Your name") }}
+      {% for e in form.name.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="field">
+      {{ form.email.label }} {{ form.email(class="input", placeholder="you@example.com") }}
+      {% for e in form.email.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="field">
+      {{ form.phone.label }} {{ form.phone(class="input", placeholder="+91 90000 00000 (optional)") }}
+      {% for e in form.phone.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="field">
+      {{ form.password.label }} {{ form.password(class="input", type="password") }}
+      {% for e in form.password.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="field">
+      {{ form.confirm.label }} {{ form.confirm(class="input", type="password") }}
+      {% for e in form.confirm.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="field checkbox">
+      {{ form.agree() }} {{ form.agree.label }}
+      {% for e in form.agree.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+    </div>
+    <button class="btn btn-primary btn-block" type="submit">Register</button>
+  </form>
+  <p class="muted small">Already registered? <a href="{{ url_for('auth.login') }}">Login</a></p>
+</div>
+{% endblock %}

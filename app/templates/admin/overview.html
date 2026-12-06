@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Admin Overview · {{ APP_NAME }}{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <h1>Administration overview</h1>
+  <a class="btn btn-outline" href="{{ url_for('authority.dashboard') }}">Open full complaint queue</a>
+</div>
+
+{# ---- per-department workload ---- #}
+<div class="table-scroll">
+<table class="table">
+  <thead>
+    <tr><th>Department / authority</th><th>Staff</th><th>Open</th>
+        <th>High priority open</th><th>Resolved</th><th>Avg. days to resolve</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for s in stats %}
+    <tr>
+      <td><b>{{ s.dept.name }}</b><div class="small muted">{{ s.dept.email or "—" }}</div></td>
+      <td>{{ s.staff }}</td>
+      <td>{{ s.open }}</td>
+      <td>{% if s.high_open %}<span class="badge p-high">{{ s.high_open }}</span>{% else %}0{% endif %}</td>
+      <td>{{ s.resolved }}</td>
+      <td>{{ s.avg_days if s.avg_days is not none else "—" }}</td>
+      <td><a class="btn btn-small btn-outline"
+             href="{{ url_for('admin.department_detail', dept_id=s.dept.id) }}">View queue</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if unassigned %}
+  <div class="flash flash-warning">⚠️ {{ unassigned }} complaint(s) have <b>no department</b>
+    — check <a href="{{ url_for('admin.routing') }}">routing rules</a>.</div>
+{% endif %}
+
+{# ---- chart: open vs resolved per department ---- #}
+<div class="card">
+  <h2>Complaints per department</h2>
+  <canvas id="chartDept" height="130"></canvas>
+</div>
+
+<div class="detail-grid">
+  <div class="card">
+    <h2>Latest complaints (all departments)</h2>
+    <ul class="plain-list">
+      {% for c in recent %}
+      <li class="small"><b>{{ c.code }}</b> · {{ c.final_type }} ·
+        <span class="badge s-{{ c.status|lower|replace(' ', '-') }}">{{ c.status }}</span>
+        → {{ c.department.name if c.department else "Unassigned" }}
+        <span class="muted">{{ c.created_at|dtfmt }}</span></li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Recent AI overrides <a class="small" href="{{ url_for('admin.overrides') }}">(full log)</a></h2>
+    <ul class="plain-list">
+      {% for o in overrides %}
+      <li class="small"><b>{{ o.field }}</b>: “{{ o.old_value }}” → “{{ o.new_value }}”
+        <span class="muted">by staff #{{ o.staff_id }} at {{ o.created_at|dtfmt }}</span></li>
+      {% else %}<li class="small muted">No overrides yet.</li>{% endfor %}
+    </ul>
+  </div>
+</div>
+
+{% if escalated %}
+<div class="card">
+  <h2>🚨 Escalated complaints (unattended past SLA)</h2>
+  <div class="table-scroll">
+  <table class="table">
+    <thead><tr><th>Code</th><th>Level</th><th>Priority</th><th>Department</th>
+        <th>Reminders</th><th>Created</th><th></th></tr></thead>
+    <tbody>
+      {% for c in escalated %}
+      <tr>
+        <td><b>{{ c.code }}</b></td>
+        <td><span class="badge {{ 'p-high' if c.escalation_level >= 2 else 'p-medium' }}">L{{ c.escalation_level }}</span></td>
+        <td><span class="badge p-{{ c.priority_label|lower }}">{{ c.priority_label }}</span></td>
+        <td class="small">{{ c.department.name if c.department else '—' }}</td>
+        <td>{{ c.reminder_count }}</td>
+        <td class="small">{{ c.created_at|dtfmt }}</td>
+        <td><a class="btn btn-small btn-outline" href="{{ url_for('authority.complaint_admin', cid=c.id) }}">Inspect</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="small muted">L1 = department reminded · L2 = priority raised + admin
+    alerted · L3 = moved to the Escalation Desk. All automatic.</p>
+</div>
+{% endif %}
+
+<div class="stats-row">
+  <div class="stat"><b>{{ users|length }}</b><span>accounts</span></div>
+  <div class="stat"><b>{{ stats|length }}</b><span>departments</span></div>
+  <div class="stat"><b>{{ stats | map(attribute='open') | sum }}</b><span>open complaints</span></div>
+  <div class="stat"><b>{{ stats | map(attribute='resolved') | sum }}</b><span>resolved total</span></div>
+</div>
+
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script>
+  new Chart(document.getElementById('chartDept'), {
+    type: 'bar',
+    data: {
+      labels: {{ dept_names|tojson }},
+      datasets: [
+        { label: 'Open', data: {{ open_counts|tojson }}, backgroundColor: '#e8a13a' },
+        { label: 'Resolved', data: {{ resolved_counts|tojson }}, backgroundColor: '#1b7f4d' }
+      ]
+    },
+    options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+</script>
+{% endblock %}

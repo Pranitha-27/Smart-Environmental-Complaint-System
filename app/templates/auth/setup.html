@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}First-time setup · {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="auth-card card">
+  <h1>🛡️ First-time setup</h1>
+  <p class="small muted">Create the <b>administrator account</b> for this installation.
+     This page locks itself forever once an administrator exists.</p>
+
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="field">{{ form.name.label }} {{ form.name(class="input") }}
+      {% for e in form.name.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</div>
+    <div class="field">{{ form.email.label }} {{ form.email(class="input", placeholder="admin@yourcity.gov.in") }}
+      {% for e in form.email.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</div>
+    <div class="field">{{ form.password.label }} {{ form.password(class="input", placeholder="min 8 characters") }}
+      {% for e in form.password.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</div>
+    <div class="field">{{ form.confirm.label }} {{ form.confirm(class="input") }}
+      {% for e in form.confirm.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</div>
+    <button class="btn btn-primary btn-block" type="submit">Create administrator</button>
+  </form>
+  <p class="small muted" style="margin-top:10px">Next steps after setup:
+     ① add departments → ② share each department's invite code with its officers →
+     ③ citizens register freely and start reporting.</p>
+</div>
+{% endblock %}

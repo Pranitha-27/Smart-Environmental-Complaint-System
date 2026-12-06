@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Notifications · {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Notifications</h1>
+  <form method="post" action="{{ url_for('main.mark_notifications_read') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-outline" type="submit">Mark all as read</button>
+  </form>
+</div>
+
+<p class="muted small">Email and SMS below are <b>simulated</b> (this project uses no paid
+  gateways) — a copy of every message is also written to
+  <code>logs/notifications.log</code>.</p>
+
+{% if not items %}
+  <div class="card empty-state"><p>No notifications yet. They appear when you submit a
+  complaint or when its status changes.</p></div>
+{% else %}
+  {% for n in items %}
+    <div class="card notif {{ 'notif-unread' if not n.is_read }}">
+      <div class="notif-head">
+        <span class="badge ch-{{ n.channel }}">
+          {%- if n.channel == 'email' %}✉️ email{% elif n.channel == 'sms' %}📱 sms{% else %}🔔 in-app{% endif -%}
+        </span>
+        <b>{{ n.subject }}</b>
+        <span class="muted small">{{ n.created_at|dtfmt }}</span>
+      </div>
+      <div class="small">{{ n.body }}</div>
+    </div>
+  {% endfor %}
+{% endif %}
+{% endblock %}

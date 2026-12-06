@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Routing rules · {{ APP_NAME }}{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <h1>Routing rules <span class="muted small">(complaint type → department)</span></h1>
+  <a class="btn btn-outline" href="{{ url_for('admin.overview') }}">← Admin overview</a>
+</div>
+
+<p class="muted small">Every new complaint is automatically routed using these rules.
+  The static fallback in <code>config.py</code> is used only if a type has no rule here.</p>
+
+<form method="post" class="form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="table-scroll">
+  <table class="table">
+    <thead><tr><th>Complaint type</th><th>Handled by</th><th>Note (shown to citizens)</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td><b>{{ row.type }}</b><div class="small muted">fallback: {{ row.fallback }}</div></td>
+        <td>
+          <select class="input" name="dept_{{ row.type }}">
+            <option value="">— keep current —</option>
+            {% for d in depts %}
+              <option value="{{ d.id }}"
+                {{ 'selected' if row.rule and row.rule.department_id == d.id }}>{{ d.name }}</option>
+            {% endfor %}
+          </select>
+          {% if row.rule %}<div class="small muted">current: {{ row.rule.department.name }}</div>{% endif %}
+        </td>
+        <td><input class="input" name="note_{{ row.type }}"
+                   value="{{ row.rule.note if row.rule else '' }}"
+                   placeholder="e.g. {{ noise_note if row.type == 'Noise Pollution' else 'optional note' }}"></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <button class="btn btn-primary" type="submit">Save routing rules</button>
+</form>
+{% endblock %}

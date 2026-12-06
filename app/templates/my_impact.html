@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}My impact · {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>🌟 My impact</h1>
+  <a class="btn btn-outline" href="{{ url_for('complaints.my_complaints') }}">← My complaints</a>
+</div>
+
+<section class="card impact-hero">
+  <div class="ring-wrap">
+    <svg width="120" height="120" viewBox="0 0 120 120">
+      <circle class="ring-track" cx="60" cy="60" r="52" fill="none" stroke-width="11"/>
+      <circle class="ring-fill" cx="60" cy="60" r="52" fill="none" stroke-width="11"
+              data-pct="{{ profile.ring_pct | default(0) }}"/>
+    </svg>
+    <div class="ring-center">
+      <b>{{ profile.points }}</b>
+      <span>impact pts</span>
+    </div>
+  </div>
+  <div class="impact-side">
+    <p>Rank <b>#{{ profile.rank[0] }}</b> of {{ profile.rank[1] }} reporters in the city</p>
+    <p class="small muted">{{ profile.stats.filed }} complaint{{ 's' if profile.stats.filed != 1 }} filed ·
+       {{ profile.stats.confirmed }} fix{{ 'es' if profile.stats.confirmed != 1 }} confirmed ·
+       {{ profile.stats.duplicates }} supporting report{{ 's' if profile.stats.duplicates != 1 }}</p>
+    {% if profile.next_badge %}
+      <p class="small">Next badge {{ profile.next_badge.icon }} <b>{{ profile.next_badge.name }}</b>:
+        {% if profile.next_badge.need_file %}file {{ profile.next_badge.need_file }} more complaint{{ 's' if profile.next_badge.need_file != 1 }}{% endif %}
+        {% if profile.next_badge.need_file and profile.next_badge.need_conf %} · {% endif %}
+        {% if profile.next_badge.need_conf %}confirm {{ profile.next_badge.need_conf }} more fix{{ 'es' if profile.next_badge.need_conf != 1 }}{% endif %}</p>
+    {% endif %}
+    <a class="btn btn-primary" href="{{ url_for('complaints.submit') }}">➕ Report a problem (+{{ 10 }} pts)</a>
+  </div>
+</section>
+
+{% if profile.stats.resolved_open %}
+<section class="card">
+  <h2>⏳ {{ profile.stats.resolved_open }} resolution{{ 's' if profile.stats.resolved_open != 1 }} waiting for your verdict</h2>
+  <p class="small muted">Confirm a fix to earn points — or reopen a case that isn't actually solved.
+     Your verdict keeps the departments honest.</p>
+  <a class="btn" href="{{ url_for('complaints.my_complaints') }}">Review now</a>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>🏅 Badges</h2>
+  <div class="badges-grid">
+    {% for b in profile.badges %}
+    <div class="badge-card {{ 'earned' if b.earned }}">
+      <span class="badge-icon">{{ b.icon }}</span>
+      <b>{{ b.name }}</b>
+      <span class="small muted">{{ b.desc }}</span>
+      {% if b.earned %}<span class="badge s-resolved">earned</span>
+      {% else %}<span class="badge badge-count">locked</span>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="card">
+  <h2>📌 Your recent reports</h2>
+  {% if recent %}
+  <ul class="plain-list">
+    {% for c in recent %}
+    <li class="small">
+      <a href="{{ url_for('complaints.detail', complaint_id=c.id) }}"><b>{{ c.code }}</b></a>
+      · {{ c.final_type }} ·
+      <span class="badge s-{{ c.status|lower|replace(' ', '-') }}">{{ c.status }}</span>
+      {% if c.resolution_feedback == 'confirmed' %}<span class="badge s-resolved">✔ confirmed fix</span>
+      {% elif c.resolution_feedback == 'not_fixed' %}<span class="badge p-high">reopened by you</span>{% endif %}
+      <div class="muted clamp">{{ c.description }}</div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No complaints yet — your city needs you!
+    <a href="{{ url_for('complaints.submit') }}">Report your first problem</a> 🌱</p>
+  {% endif %}
+</section>
+{% endblock %}

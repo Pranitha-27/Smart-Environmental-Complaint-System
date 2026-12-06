@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Sensitive locations · {{ APP_NAME }}{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <h1>Sensitive locations</h1>
+  <a class="btn btn-outline" href="{{ url_for('admin.overview') }}">← Admin overview</a>
+</div>
+
+<p class="muted small">Complaints within <b>500 m</b> of these places score higher on
+  location sensitivity (part of the priority formula): ≤ 200 m → 1.0, ≤ 500 m → 0.6.</p>
+
+<div class="detail-grid">
+  <div class="card">
+    <h2>Add a location</h2>
+    <form method="post" class="form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="create">
+      <div class="field"><label>Name</label>
+        <input class="input" name="name" required placeholder="e.g. Government Hospital Indiranagar"></div>
+      <div class="field"><label>Kind</label>
+        <select class="input" name="kind">
+          <option value="school">School</option>
+          <option value="hospital">Hospital</option>
+          <option value="water_body">Water body (lake/pond)</option>
+        </select></div>
+      <div class="field coord-row">
+        <label>Latitude <input class="input" name="latitude" required inputmode="decimal" placeholder="12.9716"></label>
+        <label>Longitude <input class="input" name="longitude" required inputmode="decimal" placeholder="77.5946"></label>
+      </div>
+      <button class="btn btn-primary" type="submit">Add location</button>
+    </form>
+  </div>
+
+  <div class="table-scroll">
+  <table class="table">
+    <thead><tr><th>Name</th><th>Kind</th><th>Coordinates</th><th></th></tr></thead>
+    <tbody>
+      {% for l in locs %}
+      <tr>
+        <td><b>{{ l.name }}</b></td>
+        <td><span class="chip chip-small">{{ l.kind|replace('_', ' ') }}</span></td>
+        <td class="small muted">{{ "%.4f"|format(l.latitude) }}, {{ "%.4f"|format(l.longitude) }}</td>
+        <td>
+          <form method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="delete">
+            <input type="hidden" name="loc_id" value="{{ l.id }}">
+            <button class="btn btn-small btn-outline" type="submit">Remove</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="muted" style="text-align:center;padding:20px">No sensitive locations yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endblock %}

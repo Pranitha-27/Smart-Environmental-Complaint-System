@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Login · {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="auth-card card">
+  <h1>Login</h1>
+
+  <div class="portal-tabs" role="tablist">
+    <a class="portal-tab" href="{{ url_for('auth.portal_citizen_login') }}">👤 Citizen entrance</a>
+    <a class="portal-tab" href="{{ url_for('auth.portal_authority_login') }}">🏛️ Authority entrance</a>
+  </div>
+  <p class="small muted">Citizens and department officers sign in at their own separate
+     entrances — each portal has its own interface and only its own users.</p>
+
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="field">
+      {{ form.email.label }} {{ form.email(class="input", placeholder="you@example.com") }}
+      {% for e in form.email.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="field">
+      {{ form.password.label }} {{ form.password(class="input", placeholder="••••••••") }}
+      {% for e in form.password.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
+    </div>
+    <button class="btn btn-primary btn-block" type="submit">Login</button>
+  </form>
+
+  <p class="muted small" style="margin-top:12px">
+    New here? <a href="{{ url_for('auth.portal_citizen_register') }}">Register as a citizen</a> —
+    it takes 30 seconds. Department officers register with their
+    <a href="{{ url_for('auth.register_authority') }}">official invite code</a>.
+  </p>
+</div>
+{% endblock %}

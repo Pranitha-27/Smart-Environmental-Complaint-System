@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Public tracking · {{ APP_NAME }}{% endblock %}
+{% block content %}
+
+{% if found is none %}
+<div class="auth-card card">
+  <h1>🔎 Track a complaint</h1>
+  <p class="small muted">Enter the complaint code (ENV-XXXXX) from your acknowledgement or
+     notification. This page is public — you can share the link with anyone (family, media,
+     officials) as <b>proof that your complaint is registered and moving</b>.</p>
+  <form method="post" class="form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field"><label>Complaint code</label>
+      <input class="input mono" name="code" placeholder="ENV-00001" required autofocus></div>
+    <button class="btn btn-primary btn-block" type="submit">Track complaint</button>
+  </form>
+</div>
+
+{% else %}
+<div class="page-head">
+  <h1>📋 Official tracking receipt — {{ found.code }}</h1>
+</div>
+
+<section class="card">
+  <div class="detail-grid">
+    <div>
+      <span class="badge s-{{ found.status|lower|replace(' ', '-') }}">{{ found.status }}</span>
+      <span class="badge p-{{ found.priority_label|lower }}">{{ found.priority_label }} priority</span>
+      <span class="badge badge-count">{{ found.final_type }}</span>
+      <p class="small" style="margin-top:10px"><b>Registered:</b> {{ found.created_at.strftime('%d %b %Y, %H:%M') }}
+        · <b>Responsible authority:</b> 🏛️ {{ found.department.name if found.department else 'Unassigned (fallback applies)' }}</p>
+      {% if found.acked_by %}
+        <p class="small">✅ <b>Acknowledged by the department:</b> {{ found.acked_by }}
+          on {{ found.first_action_at.strftime('%d %b %Y, %H:%M') if found.first_action_at }}</p>
+      {% else %}
+        <p class="small muted">⏳ Awaiting first department action — SLA reminder and
+           escalation ladder active.</p>
+      {% endif %}
+      <p class="small clamp">{{ found.description }}</p>
+      {% if found.resolved_at %}
+        <p class="small">🎉 <b>Resolved on</b> {{ found.resolved_at.strftime('%d %b %Y, %H:%M') }}</p>
+      {% endif %}
+    </div>
+    <div style="text-align:center">
+      <img src="{{ url_for('main.track_qr', code=found.code) }}"
+           alt="QR code" width="140" height="140" style="border:1px solid var(--line);border-radius:8px">
+      <p class="small muted">Scan to open this receipt</p>
+      <p class="mono" style="font-size:1.1rem">{{ found.code }}</p>
+    </div>
+  </div>
+</section>
+
+{% if found.official_referrals %}
+<section class="card">
+  <h2>🏛️ Official agency referrals</h2>
+  <p class="small muted">Quote these reference numbers when following up on the official portal
+     or helpline. Status shows whether the department has taken the case up.</p>
+  <div class="table-scroll">
+  <table class="table">
+    <thead><tr><th>Agency</th><th>Reference to quote</th><th>Official channel</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for r in found.official_referrals %}
+      <tr>
+        <td><b>{{ r.agency }}</b><div class="small muted">{{ r.note }}</div></td>
+        <td><code class="mono">{{ r.reference }}</code></td>
+        <td class="small"><a href="{{ r.portal_url }}" target="_blank" rel="noopener">{{ r.portal_url }}</a>
+          <div class="muted">{{ r.helpline }}</div></td>
+        <td>{% if r.status == 'forwarded' %}<span class="badge s-verified">forwarded</span>
+            {% elif r.status == 'acknowledged' %}<span class="badge s-resolved">acknowledged</span>
+            {% else %}<span class="badge badge-review">prepared</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="small muted" style="margin-top:8px">ℹ️ The references above are our referral references
+     for quoting on the official channels — we do not file into government systems directly
+     (no official API exists); the links take you to the real portals in one tap.</p>
+</section>
+{% endif %}
+
+{% endif %}
+{% endblock %}

@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+{% block title %}{{ APP_NAME }} — report environmental problems, get them fixed{% endblock %}
+
+{% block content %}
+
+{# ================= HERO ================= #}
+<section class="hero">
+  <span class="hero-leaf" style="left:55%; top:18%">🍃</span>
+  <span class="hero-leaf" style="left:70%; top:70%; animation-delay:3s">🍃</span>
+  <span class="hero-leaf" style="left:38%; top:80%; animation-delay:6s">🍃</span>
+
+  {% if current_user.is_authenticated and current_user.role == "citizen" %}
+    <div class="hero-inner">
+      <span class="hero-kicker">🌱 Welcome back, {{ current_user.name.split()[0] }}</span>
+      <h1>Your city is listening,<br><em>keep making it better.</em></h1>
+      <p class="sub">You have <b>{{ impact.points if impact else 0 }} impact points</b> — every report
+        you file, every fix you confirm makes the next one faster. Spotted something today?</p>
+      <div class="hero-ctas">
+        <a class="btn btn-accent btn-lg" href="{{ url_for('complaints.submit') }}">📸 Report an issue</a>
+        <a class="btn btn-outline-dark btn-lg" href="{{ url_for('complaints.my_complaints') }}">My complaints</a>
+        <a class="btn btn-outline-dark btn-lg" href="{{ url_for('main.my_impact') }}">🌟 My impact</a>
+      </div>
+    </div>
+  {% else %}
+    <div class="hero-inner">
+      <span class="hero-kicker">🌿 AI-powered · escalates automatically · official referrals</span>
+      <h1>See garbage or pollution?<br><em>Report it. Track it. Get it fixed.</em></h1>
+      <p class="sub">Snap a photo, drop a pin — the AI classifies the problem, prioritises it by
+        severity and location, routes it to the responsible department and <b>escalates it
+        automatically if nobody acts</b>. You get proof it was registered and live updates at
+        every step.</p>
+      <div class="hero-ctas">
+        <a class="btn btn-accent btn-lg" href="{{ url_for('auth.portal_citizen_register') }}">🚀 Register as citizen</a>
+        <a class="btn btn-outline-dark btn-lg" href="{{ url_for('auth.portal_citizen_login') }}">👤 Citizen login</a>
+        <a class="btn btn-outline-dark btn-lg" href="{{ url_for('auth.portal_authority_login') }}">🏛️ Authority login</a>
+      </div>
+      <p class="sub" style="margin-top:18px; font-size:.85rem">
+        Already reported? <a href="{{ url_for('main.track') }}" style="color:#ffd98a">🔎 Track your complaint</a>
+      </p>
+    </div>
+  {% endif %}
+
+  <div class="hero-chips">
+    <span class="hero-chip">🤖 AI classifies in seconds</span>
+    <span class="hero-chip">⏰ Auto-escalation if ignored</span>
+    <span class="hero-chip">🧾 Official referral receipts</span>
+  </div>
+
+  {# inline SVG skyline: city + trees + sun #}
+  <svg class="hero-art" viewBox="0 0 420 300" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <circle cx="330" cy="66" r="34" fill="#ffd98a" opacity=".9"/>
+    <circle cx="330" cy="66" r="46" fill="#ffd98a" opacity=".25"/>
+    <!-- buildings -->
+    <rect x="30" y="150" width="52" height="130" rx="6" fill="#0a5c36"/>
+    <rect x="92" y="110" width="64" height="170" rx="6" fill="#065233"/>
+    <rect x="166" y="170" width="44" height="110" rx="6" fill="#0b6d42"/>
+    <rect x="220" y="96"  width="70" height="184" rx="6" fill="#064a2e"/>
+    <rect x="300" y="140" width="52" height="140" rx="6" fill="#0a5c36"/>
+    <!-- windows -->
+    <g fill="#bff0d6" opacity=".85">
+      <rect x="42" y="164" width="10" height="12" rx="2"/><rect x="60" y="164" width="10" height="12" rx="2"/>
+      <rect x="42" y="188" width="10" height="12" rx="2"/><rect x="60" y="188" width="10" height="12" rx="2"/>
+      <rect x="104" y="126" width="12" height="14" rx="2"/><rect x="124" y="126" width="12" height="14" rx="2"/>
+      <rect x="104" y="152" width="12" height="14" rx="2"/><rect x="124" y="152" width="12" height="14" rx="2"/>
+      <rect x="232" y="112" width="12" height="14" rx="2"/><rect x="254" y="112" width="12" height="14" rx="2"/>
+      <rect x="232" y="140" width="12" height="14" rx="2"/><rect x="254" y="140" width="12" height="14" rx="2"/>
+      <rect x="312" y="154" width="10" height="12" rx="2"/><rect x="330" y="154" width="10" height="12" rx="2"/>
+      <rect x="312" y="178" width="10" height="12" rx="2"/><rect x="330" y="178" width="10" height="12" rx="2"/>
+    </g>
+    <!-- trees -->
+    <g>
+      <rect x="152" y="252" width="8" height="26" rx="3" fill="#053823"/>
+      <circle cx="156" cy="240" r="22" fill="#12a465"/>
+      <circle cx="142" cy="250" r="14" fill="#0e8f55"/>
+      <rect x="286" y="258" width="8" height="22" rx="3" fill="#053823"/>
+      <circle cx="290" cy="246" r="19" fill="#12a465"/>
+      <circle cx="276" cy="255" r="12" fill="#0e8f55"/>
+      <rect x="18"  y="262" width="7" height="20" rx="3" fill="#053823"/>
+      <circle cx="21" cy="251" r="16" fill="#12a465"/>
+    </g>
+    <!-- ground -->
+    <rect x="0" y="276" width="420" height="24" rx="8" fill="#053823"/>
+  </svg>
+</section>
+
+{# ================= LIVE PULSE ================= #}
+<section class="pulse-strip reveal">
+  <div class="pulse-card">
+    <div class="pulse-icon">📢</div>
+    <div><div class="pulse-num" data-count="{{ stats.total }}">0</div>
+         <div class="pulse-lbl">Complaints registered</div></div>
+  </div>
+  <div class="pulse-card p-teal">
+    <div class="pulse-icon">✅</div>
+    <div><div class="pulse-num" data-count="{{ stats.resolved }}">0</div>
+         <div class="pulse-lbl">Issues resolved</div></div>
+  </div>
+  <div class="pulse-card p-blue">
+    <div class="pulse-icon">⚡</div>
+    <div><div class="pulse-num" data-count="{{ stats.high_open }}">0</div>
+         <div class="pulse-lbl">High priority in progress</div></div>
+  </div>
+  <div class="pulse-card p-amber">
+    <div class="pulse-icon">🧑‍🤝‍🧑</div>
+    <div><div class="pulse-num" data-count="{{ stats.citizens }}">0</div>
+         <div class="pulse-lbl">Active citizens</div></div>
+  </div>
+  <div class="pulse-card p-teal">
+    <div class="pulse-icon">⏱️</div>
+    <div><div class="pulse-num">{{ stats.avg_first_action if stats.avg_first_action is not none else "—" }}<small style="font-size:.9rem"> h</small></div>
+         <div class="pulse-lbl">Avg. first department action</div></div>
+  </div>
+</section>
+
+{# updates since last visit (logged-in citizens) #}
+{% if updates %}
+<div class="flash flash-info updates-banner" style="margin-top:16px">
+  <b>🔔 While you were away:</b>
+  {% for u in updates %}<p style="margin:4px 0">• <b>{{ u.code }}</b> — {{ u.status }}: {{ u.remark }}</p>{% endfor %}
+</div>
+{% endif %}
+
+{# ================= HOW IT WORKS ================= #}
+<section class="section reveal" id="how">
+  <div class="section-head">
+    <div class="kicker">How it works</div>
+    <h2>From photo → to fixed, in four steps</h2>
+    <p>No phone calls, no standing in offices. One report is all it takes — the system does the chasing.</p>
+  </div>
+  <div class="steps-grid">
+    <div class="step-card">
+      <div class="step-num">1</div>
+      <h3>📸 Snap &amp; drop a pin</h3>
+      <p>One photo, a sentence and GPS location — that's everything we need. Takes under a minute.</p>
+    </div>
+    <div class="step-card">
+      <div class="step-num">2</div>
+      <h3>🤖 AI triages instantly</h3>
+      <p>The trained models classify the type, score urgency and severity, and prioritise it — garbage and pollution always rank High.</p>
+    </div>
+    <div class="step-card">
+      <div class="step-num">3</div>
+      <h3>🏛️ Routed + officially referred</h3>
+      <p>The case goes to the responsible department with a GBA/KSPCB referral reference, and the SLA clock starts ticking.</p>
+    </div>
+    <div class="step-card">
+      <div class="step-num">4</div>
+      <h3>⏰ Fixed or escalated</h3>
+      <p>Nobody acted? Reminders fire, priority bumps and it reaches the Escalation Desk. You confirm the fix — or reopen with one tap.</p>
+    </div>
+  </div>
+</section>
+
+{# ================= WHY IT WORKS / FEATURES ================= #}
+<section class="section reveal">
+  <div class="section-head">
+    <div class="kicker">Why complaints actually get resolved</div>
+    <h2>Built for accountability, not just logging</h2>
+  </div>
+  <div class="feature-grid">
+    <div class="feature-card">
+      <div class="feature-icon">🧾</div>
+      <h3>Proof it was registered</h3>
+      <p>Every complaint gets an official referral reference (e.g. <b>GBA-ENV-00011</b>) with a
+         public track receipt and QR code — quote it on the helpline or check progress any time.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">⏰</div>
+      <h3>SLA + escalation ladder</h3>
+      <p>Departments must acknowledge in 24 h and resolve on a deadline. Ignored cases are
+         reminded, priority-bumped and finally moved to the Escalation Desk — automatically.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🔍</div>
+      <h3>Smart duplicate merging</h3>
+      <p>Ten neighbours reporting the same dump? They merge into one stronger case with ten
+         confirmations — every reporter still gets points.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🌟</div>
+      <h3>Impact points &amp; badges</h3>
+      <p>Earn points for reporting and confirming fixes, unlock badges, and climb the
+         neighbourhood leaderboard. Civic pride, gamified.</p>
+    </div>
+  </div>
+</section>
+
+{# ================= QUICK REPORT ================= #}
+<section class="section reveal">
+  <div class="section-head">
+    <div class="kicker">One tap away</div>
+    <h2>What are you reporting today?</h2>
+  </div>
+  <div class="quick-tiles">
+    <a class="quick-tile" href="{{ url_for('complaints.submit', type='Waste Dumping') }}">
+      <span class="qt-icon" style="background:#fdf0e3">🗑️</span><b>Waste Dumping</b>
+      <span class="muted" style="font-size:.75rem">always High priority</span>
+    </a>
+    <a class="quick-tile" href="{{ url_for('complaints.submit', type='Sewage Overflow') }}">
+      <span class="qt-icon" style="background:#e8f0fc">🚰</span><b>Sewage Overflow</b>
+      <span class="muted" style="font-size:.75rem">always High priority</span>
+    </a>
+    <a class="quick-tile" href="{{ url_for('complaints.submit', type='Water Pollution') }}">
+      <span class="qt-icon" style="background:#e3f4f3">💧</span><b>Water Pollution</b>
+      <span class="muted" style="font-size:.75rem">always High priority</span>
+    </a>
+    <a class="quick-tile" href="{{ url_for('complaints.submit', type='Air Pollution') }}">
+      <span class="qt-icon" style="background:#fdeaea">🏭</span><b>Air Pollution</b>
+      <span class="muted" style="font-size:.75rem">always High priority</span>
+    </a>
+    <a class="quick-tile" href="{{ url_for('complaints.submit', type='Noise Pollution') }}">
+      <span class="qt-icon" style="background:#f3effc">🔊</span><b>Noise Pollution</b>
+      <span class="muted" style="font-size:.75rem">score-based priority</span>
+    </a>
+    <a class="quick-tile" href="{{ url_for('complaints.submit', type='Other') }}">
+      <span class="qt-icon" style="background:#e6f6ee">🌍</span><b>Something else</b>
+      <span class="muted" style="font-size:.75rem">AI will figure it out</span>
+    </a>
+  </div>
+</section>
+
+{# ================= SUCCESS WALL ================= #}
+{% if successes %}
+<section class="section reveal">
+  <div class="section-head">
+    <div class="kicker">Fixed &amp; confirmed</div>
+    <h2>Recent wins in your city 🎉</h2>
+    <p>Real complaints, actually resolved — and confirmed by the citizens who reported them.</p>
+  </div>
+  <div class="success-grid">
+    {% for s in successes %}
+    <div class="success-card">
+      <span class="s-type">{{ s.type }} · {{ s.code }}</span>
+      <p>“{{ s.excerpt }}”</p>
+      <span class="s-meta">
+        {% if s.confirmed %}<span class="pill" style="background:var(--green-soft);color:var(--green-dark)">👍 citizen confirmed</span>{% endif %}
+        <span>📍 {{ s.area }}</span>
+        <span>🗓️ {{ s.when }}</span>
+      </span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# ================= LEADERBOARD ================= #}
+{% if leaderboard %}
+<section class="section reveal" id="leaderboard">
+  <div class="section-head">
+    <div class="kicker">Community standings</div>
+    <h2>Top neighbourhood reporters 🏆</h2>
+    <p>Citizens who keep this city clean. Register and start climbing.</p>
+  </div>
+  <ul class="lb-list" style="max-width:640px">
+    {% for name, pts, filed in leaderboard %}
+    <li class="lb-row">
+      <span class="lb-rank">{{ loop.index }}</span>
+      <span class="lb-name">{{ name }}</span>
+      <span style="color:var(--muted);font-size:.85rem">{{ filed }} report{{ "s" if filed != 1 }}</span>
+      <span class="lb-pts">{{ pts }} <small>pts</small></span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{# ================= DEPARTMENT DIRECTORY ================= #}
+<section class="section reveal" id="directory">
+  <div class="section-head">
+    <div class="kicker">Who handles what</div>
+    <h2>Department directory</h2>
+    <p>Every complaint type is routed to the department that owns it — no bouncing around.</p>
+  </div>
+  <div class="feature-grid">
+    {% for d in directory %}
+    <div class="feature-card">
+      <div class="feature-icon">
+        {%- if "Waste" in d.type %}🗑️{% elif "Sewage" in d.type %}🚰{% elif "Water" in d.type %}💧
+        {%- elif "Air" in d.type %}🏭{% elif "Noise" in d.type %}🔊{% else %}🌍{% endif -%}
+      </div>
+      <h3>{{ d.type }}</h3>
+      <p><b>{{ d.dept }}</b>{% if d.note %}<br><span class="muted">{{ d.note }}</span>{% endif %}</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+{# ================= CTA BAND ================= #}
+{% if not current_user.is_authenticated %}
+<section class="cta-band reveal">
+  <h2>One clean city starts with one report</h2>
+  <p>Register in 30 seconds — or check where your area stands.</p>
+  <div class="hero-ctas">
+    <a class="btn btn-accent btn-lg" href="{{ url_for('auth.portal_citizen_register') }}">🚀 Register as citizen</a>
+    <a class="btn btn-outline-dark btn-lg" href="{{ url_for('main.track') }}">🔎 Track a complaint</a>
+  </div>
+</section>
+{% endif %}
+
+{% endblock %}
