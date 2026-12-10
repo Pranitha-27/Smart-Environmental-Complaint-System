@@ -36,9 +36,15 @@
         <p class="small muted">⏳ Awaiting first department action — SLA reminder and
            escalation ladder active.</p>
       {% endif %}
+      {% if found.address %}
+        <p class="small">📍 <b>Location:</b> {{ found.address }}</p>
+      {% endif %}
       <p class="small clamp">{{ found.description }}</p>
       {% if found.resolved_at %}
         <p class="small">🎉 <b>Resolved on</b> {{ found.resolved_at.strftime('%d %b %Y, %H:%M') }}</p>
+        {% if found.resolution_note %}
+          <div class="resolve-note small"><b>🔧 How it was fixed:</b><br>{{ found.resolution_note }}</div>
+        {% endif %}
       {% endif %}
     </div>
     <div style="text-align:center">
@@ -49,6 +55,28 @@
     </div>
   </div>
 </section>
+
+{% if found.status == 'Resolved' and (found.photo_filename or found.resolution_photo_filename) %}
+<section class="card">
+  <h2>📸 Before / after — proof of resolution</h2>
+  <p class="small muted">The citizen's original photo next to the department's
+     photo of the fixed site (both uploaded to this case).</p>
+  <div class="resolve-grid">
+    {% if found.photo_filename %}
+    <figure class="resolve-item">
+      <img src="{{ found.photo_url }}" alt="before photo">
+      <figcaption>📸 BEFORE — the reported problem</figcaption>
+    </figure>
+    {% endif %}
+    {% if found.resolution_photo_filename %}
+    <figure class="resolve-item">
+      <img src="{{ found.resolution_photo_url }}" alt="after photo">
+      <figcaption>✅ AFTER — the department's proof of the fix</figcaption>
+    </figure>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
 
 {% if found.official_referrals %}
 <section class="card">

@@ -38,6 +38,11 @@
   <section class="card celebrate">
     <div class="confetti" aria-hidden="true"><span>🎉</span><span>✨</span><span>🎊</span><span>✨</span><span>🎉</span></div>
     <h2>🎉 The department marked {{ c.code }} as <b>Resolved</b>!</h2>
+    {% if c.resolution_note %}
+    <div class="resolve-note">
+      <b>🔧 How it was fixed:</b><br>{{ c.resolution_note }}
+    </div>
+    {% endif %}
     <p>Was the problem <b>actually fixed on the ground</b>? Your answer keeps the
        system honest — and earns you <b>+10 impact points</b>.</p>
     <form method="post" action="{{ url_for('complaints.feedback', complaint_id=c.id) }}" class="fb-row">
@@ -51,6 +56,71 @@
   {% else %}
   <div class="flash flash-warning">🔁 You reopened this complaint (not fixed). The department has been notified and the SLA clock restarted — track it below.</div>
   {% endif %}
+{% endif %}
+
+{% if c.status == 'Resolved' %}
+<section class="card resolve-card">
+  <h2>🔧 How it was resolved</h2>
+  {% if c.resolution_note %}
+    <div class="resolve-note">{{ c.resolution_note }}</div>
+  {% else %}
+    <p class="muted small">The department did not attach a resolution description
+       for this case (resolved before proof-of-resolution was introduced).</p>
+  {% endif %}
+  {% if c.acked_by or c.resolved_at %}
+  <p class="small muted">Resolved by <b>{{ c.acked_by or 'the department' }}</b>
+     {% if c.resolved_at %}on {{ c.resolved_at|dtfmt }}{% endif %}</p>
+  {% endif %}
+  {% if c.resolution_photo_filename or c.photo_filename %}
+  <div class="resolve-grid">
+    {% if c.photo_filename %}
+    <figure class="resolve-item">
+      <img src="{{ c.photo_url }}" alt="before photo">
+      <figcaption>📸 BEFORE — citizen's original report photo</figcaption>
+    </figure>
+    {% endif %}
+    {% if c.resolution_photo_filename %}
+    <figure class="resolve-item">
+      <img src="{{ c.resolution_photo_url }}" alt="after photo">
+      <figcaption>✅ AFTER — department's proof of the fixed site</figcaption>
+    </figure>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if not c.is_duplicate and c.status in ('Submitted', 'Verified', 'In Progress') %}
+<section class="card accountability-box">
+  <h2>🔒 How we make sure this gets solved</h2>
+  <ul class="trust-list">
+    <li><b>Deadline set:</b> the department must acknowledge and resolve this
+        {{ c.priority_label or '' }} priority case within its SLA
+        (24 h ack / 72–168 h resolution) — the clock is running.</li>
+    <li><b>Automatic reminders:</b> if nobody acts, the system itself reminds the
+        department, then bumps the priority, then moves the case to the
+        <b>Escalation Desk</b>. {% if c.nudge_count %}So far <b>{{ c.nudge_count }}</b>
+        reminder{{ 's' if c.nudge_count != 1 }} have been sent.{% endif %}</li>
+    <li><b>Official referral:</b> this case carries official references
+        (GBA/KSPCB/Police) that the department must take up — see the proof card.</li>
+    <li><b>Your voice matters:</b> use the nudge button below to send your own
+        reminder (once every 48 h) — every nudge rings on the officers' phones.</li>
+    <li><b>The last word is yours:</b> when it is marked Resolved, YOU confirm the
+        fix or reopen the case — an honest resolution closes it, a fake one
+        reopens with a fresh deadline.</li>
+  </ul>
+  {% if can_nudge %}
+  <form method="post" action="{{ url_for('complaints.nudge', complaint_id=c.id) }}" class="fb-row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-accent">⏰ Send reminder nudge to the department</button>
+    <span class="small muted" style="align-self:center">Reminds every officer of
+      {{ c.department.name if c.department else 'the department' }} — one nudge per 48 h.</span>
+  </form>
+  {% elif nudge_wait_h %}
+  <p class="small muted" style="margin-top:8px">⏳ Next nudge available in about
+     {{ nudge_wait_h }} h — the SLA ladder keeps running meanwhile.</p>
+  {% endif %}
+</section>
 {% endif %}
 
 <section class="card">
@@ -134,6 +204,9 @@
     {% endif %}
     <p class="small"><b>Reported by:</b> {{ c.citizen.name }} · <b>On:</b> {{ c.created_at|dtfmt }}</p>
     <div id="map" class="map-box map-small"></div>
+    {% if c.address %}
+      <p class="small">📍 <b>{{ c.address }}</b></p>
+    {% endif %}
     <p class="small">📍 <span id="coords-text">{{ "%.6f"|format(c.latitude) }}, {{ "%.6f"|format(c.longitude) }}</span>
       <button type="button" class="btn btn-small btn-outline" id="copy-coords">Copy</button></p>
     <p class="small">

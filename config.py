@@ -174,6 +174,13 @@ class Config:
     # --- Service-level agreements & escalation (no-action protection) ----------
     # Hours allowed for the FIRST staff action (opening/acknowledging) before
     # the automatic escalation ladder starts. Higher priority = shorter SLA.
+    # citizen nudge (manual reminder) cooldown - one nudge per complaint
+    # every 48 hours, so pressure stays polite but persistent
+    NUDGE_COOLDOWN_HOURS = 48
+
+    # reverse geocoding (free OpenStreetMap Nominatim service, no API key)
+    NOMINATIM_URL = "https://nominatim.openstreetmap.org/reverse"
+    NOMINATIM_UA = "smart-environmental-complaint-system/1.0 (student project)"
     SLA_HOURS = {"High": 24, "Medium": 72, "Low": 168}
     REMINDER_LIMIT = 3            # citizen reminders that force escalation
     REMINDER_COOLDOWN_HOURS = 48  # citizen can remind at most once per 48 h

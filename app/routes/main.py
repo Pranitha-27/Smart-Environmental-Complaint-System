@@ -58,7 +58,7 @@ def index():
             "excerpt": (c.description[:110] + "...") if len(c.description) > 110
                        else c.description,
             "confirmed": c.resolution_feedback == "confirmed",
-            "area": _area_name(c.latitude, c.longitude),
+            "area": c.address or _area_name(c.latitude, c.longitude),
             "when": c.resolved_at.strftime("%d %b %Y") if c.resolved_at else "",
         })
     successes = successes[:3]
@@ -94,6 +94,24 @@ def index():
 def _area_name(lat, lng):
     """Rough neighbourhood label for public display (no exact house location)."""
     return f"{lat:.3f}° N, {lng:.3f}° E"
+
+
+@main_bp.route("/api/reverse-geocode")
+def api_reverse_geocode():
+    """
+    Pin position -> address text for the submit form (free OSM Nominatim).
+    Returns JSON {address: str|null, coords: str}; the client falls back to
+    the coordinate string when address is null.
+    """
+    from app.services.geocode import format_coords, reverse_geocode
+
+    try:
+        lat = float(request.args.get("lat", ""))
+        lng = float(request.args.get("lng", ""))
+    except ValueError:
+        return {"address": None, "coords": None}, 400
+    addr = reverse_geocode(lat, lng)
+    return {"address": addr, "coords": format_coords(lat, lng)}
 
 
 @main_bp.route("/my-impact")

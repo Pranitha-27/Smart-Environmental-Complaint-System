@@ -145,7 +145,8 @@ def test_resolve_sets_resolved_at(app):
     client = app.test_client()
     login(client, "mcc4@t.in")
     client.post(f"/authority/complaint/{cid}/status",
-                data={"status": "Resolved", "remark": "Cleaned"})
+                data={"status": "Resolved", "remark": "Cleaned",
+                      "resolution_note": "Site cleared and disinfected by the crew."})
     with app.app_context():
         assert db.session.get(Complaint, cid).resolved_at is not None
 

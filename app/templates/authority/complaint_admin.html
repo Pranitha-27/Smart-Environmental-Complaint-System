@@ -23,6 +23,7 @@
         {% if c.citizen.phone %} · {{ c.citizen.phone }}{% endif %}</p>
       <p class="small"><b>Submitted:</b> {{ c.created_at|dtfmt }}</p>
       <div id="map" class="map-box map-small"></div>
+      {% if c.address %}<p class="small">📍 <b>{{ c.address }}</b></p>{% endif %}
       <p class="small muted">📍 {{ "%.6f"|format(c.latitude) }}, {{ "%.6f"|format(c.longitude) }}</p>
       <p class="small">
         <a class="btn btn-small" target="_blank" rel="noopener"
@@ -90,12 +91,18 @@
 
     <div class="card">
       <h2>Update status</h2>
-      <form method="post"
+      {% if c.nudge_count %}
+        <div class="flash flash-warning" style="margin-bottom:12px">
+          ⏰ The citizen has sent <b>{{ c.nudge_count }}</b> reminder
+          nudge{{ 's' if c.nudge_count != 1 }} — act now to stop the escalation ladder.
+        </div>
+      {% endif %}
+      <form method="post" enctype="multipart/form-data"
             action="{{ url_for('authority.update_status', cid=c.id) }}" class="form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field">
           <label>New status</label>
-          <select class="input" name="status">
+          <select class="input" name="status" id="status-select">
             {% for s in statuses %}
               <option value="{{ s }}" {{ 'selected' if s == c.status }}>{{ s }}</option>
             {% endfor %}
@@ -106,9 +113,45 @@
           <textarea class="input" name="remark" rows="2"
             placeholder="e.g. Field team inspected, cleanup scheduled tomorrow"></textarea>
         </div>
+
+        {# proof-of-resolution: required HOW-note + optional AFTER photo #}
+        <div id="resolution-proof" class="resolution-fields"
+             style="{{ '' if c.status == 'Resolved' else 'display:none' }}">
+          <div class="field">
+            <label>How was it fixed? <span class="req">*</span> (resolution proof,
+              shown to the citizen and on the public receipt)</label>
+            <textarea class="input" name="resolution_note" rows="3"
+              placeholder="e.g. Two truckloads of waste cleared by the sanitation crew on 12 Oct; drain jetted and disinfectant sprayed; site re-inspected on 14 Oct">{{ c.resolution_note or '' }}</textarea>
+          </div>
+          <div class="field">
+            <label>AFTER photo (proof of the fixed site)</label>
+            <input class="input" type="file" name="resolution_photo" accept="image/*">
+            {% if c.resolution_photo_filename %}
+              <p class="small muted">Current after-photo on file:
+                <img src="{{ c.resolution_photo_url }}" alt="after photo"
+                     style="width:120px;border-radius:8px;margin-top:6px"></p>
+            {% else %}
+              <p class="small muted">No after-photo attached yet — citizens can verify
+                the fix against their original photo when you attach one.</p>
+            {% endif %}
+          </div>
+        </div>
+
         <button class="btn btn-primary" type="submit">Save & notify citizen</button>
       </form>
     </div>
+
+    <script>
+      // reveal the resolution-proof fields only when status = Resolved
+      (function () {
+        const sel = document.getElementById('status-select');
+        const box = document.getElementById('resolution-proof');
+        if (!sel || !box) return;
+        function toggle() { box.style.display = sel.value === 'Resolved' ? '' : 'none'; }
+        sel.addEventListener('change', toggle);
+        toggle();
+      })();
+    </script>
 
     <div class="card">
       <h2>Override AI decision</h2>

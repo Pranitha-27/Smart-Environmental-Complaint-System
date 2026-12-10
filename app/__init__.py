@@ -111,7 +111,12 @@ def _ensure_schema():
     if inspector.has_table("complaints"):
         ecols = {c["name"] for c in inspector.get_columns("complaints")}
         for name, sqltype in (("resolution_feedback", "VARCHAR(20)"),
-                              ("resolution_feedback_at", "DATETIME")):
+                              ("resolution_feedback_at", "DATETIME"),
+                              ("resolution_note", "TEXT"),
+                              ("resolution_photo_filename", "VARCHAR(255)"),
+                              ("nudge_count", "INTEGER"),
+                              ("last_nudge_at", "DATETIME"),
+                              ("address", "VARCHAR(255)")):
             if name not in ecols:
                 with db.engine.begin() as conn:
                     conn.execute(text(
@@ -184,8 +189,9 @@ def create_app(config_class=None):
             _ensure_schema()
         # first-run seeding: departments + test invite codes + sample
         # complaints so the authority portal has a working queue immediately
-        from app.seed_data import seed_if_empty
+        from app.seed_data import seed_if_empty, topup_resolved_samples
         seed_if_empty(app)
+        topup_resolved_samples(app)
 
     # Flask-Login: how to load a user from the session, and where to redirect
     # anonymous users when they hit a @login_required page.

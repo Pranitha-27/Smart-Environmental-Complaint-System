@@ -46,6 +46,13 @@
                value="{{ lng if lng is not none }}" inputmode="decimal">
       </label>
     </div>
+    <div class="field" style="margin-top:10px">
+      <label>Address where the problem is <span class="muted small">(auto-filled
+        from the pin — you can edit it)</span></label>
+      <input class="input" type="text" id="address" name="address" maxlength="255"
+             placeholder="Move the pin and the street address appears here…">
+      <span class="muted small" id="address-status"></span>
+    </div>
     <span class="muted small">If GPS is unavailable, tap the map to place the pin manually.</span>
   </div>
 
@@ -55,7 +62,31 @@
 <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
 <script src="{{ url_for('static', filename='js/map_picker.js') }}"></script>
 <script>
-  var envMap = initEnvMap({ mapId: 'map', latId: 'latitude', lngId: 'longitude', editable: true });
+  var envMap = initEnvMap({ mapId: 'map', latId: 'latitude', lngId: 'longitude', editable: true,
+    onPin: lookUpAddress });
+
+  // ---- reverse geocoding: pin position -> street address in the box ----
+  // Free OpenStreetMap Nominatim service (no key). Falls back to plain
+  // coordinates when offline, so the form always works.
+  var addrBox = document.getElementById('address');
+  var addrStatus = document.getElementById('address-status');
+  var geocodeTimer = null;
+  function lookUpAddress(lat, lng) {
+    if (!addrBox) return;
+    clearTimeout(geocodeTimer);
+    addrStatus.textContent = '🔎 Looking up the address…';
+    geocodeTimer = setTimeout(function () {
+      fetch('/api/reverse-geocode?lat=' + lat + '&lng=' + lng)
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          addrBox.value = d.address || d.coords || addrBox.value;
+          addrStatus.textContent = d.address ? '' : '(address service unavailable — coordinates kept)';
+        })
+        .catch(function () {
+          addrStatus.textContent = '(address service unavailable — coordinates kept)';
+        });
+    }, 350);   // debounce: wait for the pin to settle
+  }
   document.getElementById('locate-btn').addEventListener('click', function () { locateMe(envMap); });
 </script>
 {% endblock %}

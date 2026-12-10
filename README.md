@@ -45,6 +45,23 @@ OpenStreetMap, HTML/CSS/JS. No paid APIs, no keys.
   escalation sweep and errors all land there.
 * **CI:** `.github/workflows/ci.yml` runs the whole test suite on every
   push/pull request when the project is pushed to GitHub.
+* **Proof of resolution & citizen pressure:**
+  officers cannot just click Resolved — they must describe **how it was fixed**
+  (shown to the citizen, on the public track receipt and in the notification) and
+  attach an **AFTER photo** which is displayed next to the citizen's original
+  **BEFORE photo** on the complaint page and the QR receipt page;
+  citizens can send a **reminder nudge** to the responsible department (once per
+  48 h) — every nudge rings the department's officers (app + SMS/e-mail), is
+  recorded on the public timeline, and a nudge counter is shown to the officers
+  while the escalation ladder keeps running;
+  a **"How we make sure this gets solved"** box on every open complaint explains
+  the SLA deadlines, automatic reminders, official referral, nudge button and the
+  citizen's confirm/reopen power.
+* **Readable locations:** the submit form auto-fills a **street address** box from
+  the dropped pin (free OpenStreetMap reverse geocoding, no API key — degrades to
+  coordinates offline), editable by the citizen before submitting; the address is
+  stored with the complaint and shown on the detail page, the public QR receipt,
+  the officer view and the landing-page success wall.
 * **Engagement & retention (UI/UX):** citizens earn **impact points** (+10 per report,
   +5 per supporting duplicate report, +10 per confirmed fix) with **badges**, a city
   **rank**, and a "next goal" hint (`/my-impact` page + mini-card on the home page);

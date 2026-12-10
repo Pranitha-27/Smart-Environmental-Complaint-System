@@ -49,6 +49,7 @@ function initEnvMap(opts) {
   function apply(lat, lng) {
     latEl.value = lat.toFixed(6);
     lngEl.value = lng.toFixed(6);
+    if (typeof opts.onPin === 'function') opts.onPin(lat, lng);
   }
   apply(startLat, startLng);
 

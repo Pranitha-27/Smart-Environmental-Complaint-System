@@ -134,6 +134,9 @@ def _store_common_fields(c, form, description, photo_name, lat, lng,
     c.description = description
     c.photo_filename = photo_name or ""
     c.latitude, c.longitude = lat, lng
+    # human-readable address: auto-filled by reverse geocoding, editable by
+    # the citizen on the submit form
+    c.address = (request.form.get("address") or "").strip()[:255]
     c.predicted_type = text_result["type"]
     c.predicted_confidence = round(text_result["confidence"], 4)
     c.prediction_source = fused["source"]
@@ -265,6 +268,64 @@ def qr_code(complaint_id):
     return send_file(buf, mimetype="image/png", max_age=3600)
 
 
+@complaints_bp.route("/complaint/<int:complaint_id>/nudge", methods=["POST"])
+@login_required
+def nudge(complaint_id):
+    """
+    Citizen pressure, politely: the reporter can send a reminder nudge to the
+    responsible department (max once per NUDGE_COOLDOWN_HOURS). Every nudge
+    notifies the department's officers in-app + via the SMS/e-mail gateway and
+    is written to the public timeline - ignored cases keep ringing.
+    """
+    c = db.get_or_404(Complaint, complaint_id)
+    if c.citizen_id != current_user.id:
+        abort(403)
+    if c.is_duplicate or c.status not in ("Submitted", "Verified", "In Progress"):
+        flash("A reminder can only be sent while the complaint is still open.",
+              "info")
+        return redirect(url_for("complaints.detail", complaint_id=c.id))
+
+    from datetime import timedelta
+    from config import Config
+    if (c.last_nudge_at and utcnow() - c.last_nudge_at
+            < timedelta(hours=Config.NUDGE_COOLDOWN_HOURS)):
+        flash("You already sent a reminder recently - the department has "
+              "time to act before the next one. The SLA escalation ladder "
+              "keeps running in the background.", "info")
+        return redirect(url_for("complaints.detail", complaint_id=c.id))
+
+    c.nudge_count = (c.nudge_count or 0) + 1
+    c.last_nudge_at = utcnow()
+    n = c.nudge_count
+    db.session.add(StatusHistory(
+        complaint_id=c.id, status=c.status,
+        remark=f"Citizen sent reminder nudge #{n} to the department.",
+        changed_by=current_user.name))
+    db.session.commit()
+
+    from app.models import User
+    officers = []
+    if c.department:
+        officers = (User.query
+                    .filter_by(role="authority", department_id=c.department.id,
+                               is_active=True).all())
+    for officer in officers:
+        notif_service.send_notification(
+            officer, c, f"⏰ {c.code}: citizen reminder #{n}",
+            f"The citizen reminded you about this {c.priority_label or ''} "
+            f"priority case (nudge #{n}). It is waiting for your action - "
+            "unacted complaints escalate automatically to the Escalation Desk.")
+    if officers:
+        flash(f"⏰ Reminder #{n} sent to the {c.department.name} "
+              f"({len(officers)} officer{'' if len(officers) == 1 else 's'} "
+              f"notified). If nobody acts, the SLA ladder escalates it "
+              f"automatically.", "success")
+    else:
+        flash("Reminder recorded. No department officers are registered yet "
+              "for this department.", "warning")
+    return redirect(url_for("complaints.detail", complaint_id=c.id))
+
+
 @complaints_bp.route("/complaint/<int:complaint_id>/feedback", methods=["POST"])
 @login_required
 def feedback(complaint_id):
@@ -387,7 +448,21 @@ def detail(complaint_id):
     from app.models import OfficialReferral
     referrals = (OfficialReferral.query.filter_by(complaint_id=c.id)
                  .order_by(OfficialReferral.id).all())
+
+    # citizen nudge availability (48 h cooldown, open complaints only)
+    from datetime import timedelta
+    from config import Config
+    can_nudge = (c.citizen_id == current_user.id and not c.is_duplicate
+                 and c.status in ("Submitted", "Verified", "In Progress"))
+    nudge_wait_h = 0
+    if (can_nudge and c.last_nudge_at
+            and utcnow() - c.last_nudge_at < timedelta(
+                hours=Config.NUDGE_COOLDOWN_HOURS)):
+        can_nudge = False
+        nudge_wait_h = Config.NUDGE_COOLDOWN_HOURS - int(
+            (utcnow() - c.last_nudge_at).total_seconds() // 3600) + 1
     return render_template("complaints/detail.html", c=c, routing_note=note,
+                           can_nudge=can_nudge, nudge_wait_h=nudge_wait_h,
                            referrals=referrals,
                            event_info=event_info,
                            noise_sla_hours=current_app.config["NOISE_SLA_HOURS"],

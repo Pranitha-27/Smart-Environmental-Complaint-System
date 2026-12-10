@@ -93,6 +93,9 @@ class Complaint(db.Model):
     photo_filename = db.Column(db.String(255), default="")   # file inside static/uploads
     latitude = db.Column(db.Float, nullable=False)
     longitude = db.Column(db.Float, nullable=False)
+    # human-readable address reverse-geocoded from the pin (editable by the
+    # citizen) - what the UI shows instead of raw coordinates
+    address = db.Column(db.String(255), default="")
 
     # --- AI results ---
     predicted_type = db.Column(db.String(40))                # raw model output
@@ -125,7 +128,13 @@ class Complaint(db.Model):
     escalation_level = db.Column(db.Integer, default=0)
     # citizen resolution feedback (retention loop): None | confirmed | not_fixed
     resolution_feedback = db.Column(db.String(20))
-    resolution_feedback_at = db.Column(db.DateTime)      # 0 none .. 3 desk
+    resolution_feedback_at = db.Column(db.DateTime)
+    # proof-of-resolution: HOW the department fixed it + AFTER photo
+    resolution_note = db.Column(db.Text)
+    resolution_photo_filename = db.Column(db.String(255), default="")
+    # citizen "nudge" pressure: how many times the citizen sent a reminder
+    nudge_count = db.Column(db.Integer, default=0)
+    last_nudge_at = db.Column(db.DateTime)
     reminder_count = db.Column(db.Integer, default=0)        # citizen nudges
     last_reminder_at = db.Column(db.DateTime, nullable=True)
 
@@ -150,6 +159,13 @@ class Complaint(db.Model):
         if self.photo_filename:
             from flask import url_for
             return url_for("static", filename=f"uploads/{self.photo_filename}")
+        return None
+
+    @property
+    def resolution_photo_url(self):
+        if self.resolution_photo_filename:
+            from flask import url_for
+            return url_for("static", filename=f"uploads/{self.resolution_photo_filename}")
         return None
 
 

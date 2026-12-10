@@ -77,7 +77,8 @@ def test_resolution_feedback_confirm(app):
         cid = latest().id
     off = app.test_client(); login(off, "e3off@t.in")
     off.post(f"/authority/complaint/{cid}/status",
-             data={"status": "Resolved", "remark": "Pipe replaced"})
+             data={"status": "Resolved", "remark": "Pipe replaced",
+          "resolution_note": "Broken pipe section replaced and sealed."})
     r = client.post(f"/complaint/{cid}/feedback",
                     data={"verdict": "confirmed"}, follow_redirects=True)
     assert "confirmed" in r.get_data(as_text=True)
@@ -104,7 +105,8 @@ def test_resolution_feedback_not_fixed_reopens_and_notifies(app):
         cid = latest().id
     off = app.test_client(); login(off, "e4off@t.in")
     off.post(f"/authority/complaint/{cid}/status",
-             data={"status": "Resolved", "remark": "Repaired"})
+             data={"status": "Resolved", "remark": "Repaired",
+          "resolution_note": "Street light repaired and tested at night."})
     r = client.post(f"/complaint/{cid}/feedback",
                     data={"verdict": "not_fixed"}, follow_redirects=True)
     assert "reopened" in r.get_data(as_text=True).lower()

@@ -90,7 +90,50 @@ SAMPLES = [
     ("Sewage overflow near the school gate for many days, children at risk, "
      "unbearable smell in the classrooms", 12.9245, 77.5940, 5,
      ["Submitted"], 0),
+    # resolved showcase cases for the Municipal Corporation + Pollution Board
+    ("Construction rubble and household waste dumped along the storm drain "
+     "behind the apartments, blocking water flow", 12.9670, 77.6100, 18,
+     ["Submitted", "Verified", "In Progress", "Resolved"], 1),
+    ("Open drain overflowing into the main road junction every morning, "
+     "slippery and dangerous for two-wheelers", 12.9490, 77.6020, 15,
+     ["Submitted", "Verified", "In Progress", "Resolved"], 2),
+    ("Frothy chemical foam floating on the lake edge near the walking track, "
+     "strong sewage smell reported by morning walkers", 12.9260, 77.6650, 20,
+     ["Submitted", "Verified", "In Progress", "Resolved"], 0),
 ]
+
+# Street addresses shown in the UI (real display names for the sample pins)
+ADDRESSES = {
+    0: "100 Feet Road, Indiranagar, Bengaluru 560038",
+    1: "Near Govt. Ulsoor School, Ulsoor, Bengaluru 560042",
+    2: "Bellandur Lake walking track, Bellandur, Bengaluru 560103",
+    3: "80 Feet Road, Koramangala 4th Block, Bengaluru 560034",
+    4: "Peenya Industrial Area, Bengaluru 560058",
+    5: "27th Main, HSR Layout Sector 1, Bengaluru 560102",
+    6: "New Thippasandra Main Road, Bengaluru 560075",
+    7: "Varthur Lake outlet road, Varthur, Bengaluru 560087",
+    8: "Jayanagar 4th Block, Bengaluru 560011",
+    9: "12th Main, HAL 2nd Stage, Bengaluru 560038",
+    10: "South End Circle, Basavanagudi, Bengaluru 560004",
+    11: "Bellandur Lake east edge, Kasavanahalli, Bengaluru 560035",
+}
+
+# Resolution proof for the Resolved cases: (how it was fixed, citizen confirmed?)
+RESOLUTION_NOTES = {
+    0: ("Garbage cleared by the sanitation crew in two trips; the spot was "
+        "disinfected and a 'no dumping' signboard installed. Re-inspected "
+        "after three days - site clean.", True),
+    4: ("Factory chimney scrubber repaired and re-calibrated; third-party air "
+        "quality reading taken after repair shows normal values.", True),
+    9: ("Rubble removed by the solid-waste team with a tipper truck; the "
+        "storm drain was desilted so water flows freely again. Site photos "
+        "verified by the ward inspector.", True),
+    10: ("Drain line jetted and the collapsed chamber rebuilt by the UGD "
+         "crew; road surface cleaned and resurfaced the next day.", False),
+    11: ("Board's lake division diverted the inflow sewage line to the "
+         "STP, froth subsided within a week; water samples collected for "
+         "lab testing show improvement.", True),
+}
 
 # Deliberate near-duplicate of SAMPLES[0] (~60 m away, same type, 2 days later).
 DUPLICATE_OF_FIRST = (
@@ -100,6 +143,124 @@ DUPLICATE_OF_FIRST = (
 
 def _utcnow_naive():
     return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+# Resolved showcase complaints that are ALSO topped up into EXISTING
+# databases (with sample citizens present) on the next start.
+TOPUP_RESOLVED = [
+    # (description, lat, lng, days_ago, final_status_path, address, note, confirmed)
+    ("Construction rubble and household waste dumped along the storm drain "
+     "behind the apartments, blocking water flow",
+     12.9670, 77.6100, 18,
+     "12th Main, HAL 2nd Stage, Bengaluru 560038",
+     "Rubble removed by the solid-waste team with a tipper truck; the storm "
+     "drain was desilted so water flows freely again. Site photos verified "
+     "by the ward inspector.", True),
+    ("Open drain overflowing into the main road junction every morning, "
+     "slippery and dangerous for two-wheelers",
+     12.9490, 77.6020, 15,
+     "South End Circle, Basavanagudi, Bengaluru 560004",
+     "Drain line jetted and the collapsed chamber rebuilt by the UGD crew; "
+     "road surface cleaned and resurfaced the next day.", False),
+    ("Frothy chemical foam floating on the lake edge near the walking track, "
+     "strong sewage smell reported by morning walkers",
+     12.9260, 77.6650, 20,
+     "Bellandur Lake east edge, Kasavanahalli, Bengaluru 560035",
+     "Board's lake division diverted the inflow sewage line to the STP, "
+     "froth subsided within a week; water samples show improvement.", True),
+]
+
+
+def topup_resolved_samples(app):
+    """
+    Add the resolved showcase complaints (Municipal Corporation + Pollution
+    Board) to an EXISTING database that lacks them - so older installs get
+    the same resolved history as fresh ones. Runs once (skipped when the
+    descriptions already exist); skipped in TESTING.
+    """
+    if app.config.get("TESTING"):
+        return
+    with app.app_context():
+        if Department.query.first() is None:      # fresh db -> seeder handles it
+            return
+        citizen = User.query.filter_by(role="citizen").order_by(User.id).first()
+        if citizen is None:
+            return
+        added = 0
+        now = _utcnow_naive()
+        for desc, lat, lng, days_ago, address, note, confirmed in TOPUP_RESOLVED:
+            if Complaint.query.filter_by(description=clean_text(desc)).first():
+                continue
+            description = clean_text(desc)
+            created = now - timedelta(days=days_ago)
+            text_result = predict_text(description)
+            keywords = matched_urgency_keywords(description)
+            fused = combine(text_result, None)
+            breakdown = prio_service.compute_priority(
+                fused["type"], fused["confidence"], lat, lng, keywords, 0)
+            department = route_service.resolve_department(db.session, fused["type"])
+            if department is None:
+                # 100% owner guarantee: same fallback the live form uses
+                from app.services.escalation import fallback_department
+                department = fallback_department(db.session)
+
+            c = Complaint(
+                citizen_id=citizen.id, description=description,
+                latitude=lat, longitude=lng, address=address,
+                predicted_type=text_result["type"],
+                predicted_confidence=round(text_result["confidence"], 4),
+                prediction_source=fused["source"],
+                final_type=fused["type"],
+                final_confidence=round(fused["confidence"], 4),
+                needs_review=fused["needs_review"],
+                severity_score=round(breakdown["severity"], 4),
+                location_sensitivity=round(breakdown["location_sensitivity"], 4),
+                report_count_factor=round(breakdown["report_count_factor"], 4),
+                text_urgency=round(breakdown["text_urgency"], 4),
+                priority_score=breakdown["priority_score"],
+                priority_label=breakdown["priority_label"],
+                matched_keywords=",".join(breakdown["matched_keywords"][:8]),
+                department_id=department.id if department else None,
+                report_count=1, status="Resolved",
+                created_at=created, updated_at=created,
+                resolved_at=created + timedelta(days=3))
+            db.session.add(c)
+            db.session.flush()
+            c.code = f"ENV-{c.id:05d}"
+            official_referrals.create_referrals(c)
+            official_referrals.forward_referrals(c)
+
+            t = created
+            for i, status in enumerate(["Submitted", "Verified", "In Progress",
+                                        "Resolved"]):
+                if i > 0:
+                    c.first_action_at = c.first_action_at or t
+                    if not c.acked_by:
+                        c.acked_by = "Meena Rao"
+                db.session.add(StatusHistory(
+                    complaint_id=c.id, status=status,
+                    remark=["Complaint registered automatically by the system.",
+                            "Photos and location verified by field staff.",
+                            "Work assigned to the field team.",
+                            "Issue fixed and site cleaned."][i],
+                    changed_by="system" if i == 0 else "Meena Rao",
+                    created_at=t))
+                t = t + timedelta(hours=6 * (i + 1))
+            c.resolution_note = note
+            if confirmed:
+                c.resolution_feedback = "confirmed"
+                c.resolution_feedback_at = t
+                db.session.add(StatusHistory(
+                    complaint_id=c.id, status="Resolved",
+                    remark="Citizen confirmed the issue is fixed. Thank you!",
+                    changed_by=citizen.name, created_at=t))
+            notif_service.notify_submitted(
+                c, department.name if department else "Unassigned")
+            added += 1
+        if added:
+            db.session.commit()
+            print(f"[seed] topped up {added} resolved showcase complaint(s) "
+                  f"(Municipal Corporation / Pollution Board).")
 
 
 def seed_if_empty(app):
@@ -157,7 +318,7 @@ def seed_if_empty(app):
         db.session.flush()
 
         # --- sample complaints through the REAL AI + priority pipeline -------
-        for desc, lat, lng, days_ago, path, author in SAMPLES:
+        for s_idx, (desc, lat, lng, days_ago, path, author) in enumerate(SAMPLES):
             created = now - timedelta(days=days_ago)
             description = clean_text(desc)
             text_result = predict_text(description)
@@ -171,6 +332,7 @@ def seed_if_empty(app):
                 citizen_id=list(users.values())[author].id,
                 description=description,
                 latitude=lat, longitude=lng,
+                address=ADDRESSES.get(s_idx, ""),
                 predicted_type=text_result["type"],
                 predicted_confidence=round(text_result["confidence"], 4),
                 prediction_source=fused["source"],
@@ -215,14 +377,18 @@ def seed_if_empty(app):
                     created_at=t))
                 t = t + timedelta(hours=6 * (i + 1))
 
-            # a resolved case the citizen CONFIRMED (power the success wall)
+            # resolved cases carry the HOW-note + citizen verdict
             if path[-1] == "Resolved":
-                c.resolution_feedback = "confirmed"
-                c.resolution_feedback_at = t
-                db.session.add(StatusHistory(
-                    complaint_id=c.id, status="Resolved",
-                    remark="Citizen confirmed the issue is fixed. Thank you!",
-                    changed_by=list(users.values())[author].name, created_at=t))
+                note, confirmed = RESOLUTION_NOTES.get(
+                    s_idx, ("Issue fixed by the field team and verified on site.", True))
+                c.resolution_note = note
+                if confirmed:
+                    c.resolution_feedback = "confirmed"
+                    c.resolution_feedback_at = t
+                    db.session.add(StatusHistory(
+                        complaint_id=c.id, status="Resolved",
+                        remark="Citizen confirmed the issue is fixed. Thank you!",
+                        changed_by=list(users.values())[author].name, created_at=t))
                 official_referrals.forward_referrals(c)
 
         db.session.flush()

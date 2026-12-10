@@ -176,9 +176,31 @@ def update_status(cid):
         flash(f"Complaint {c.code} is already {new_status}.", "info")
     else:
         old = c.status
+
+        # proof-of-resolution: when marking Resolved the officer MUST describe
+        # HOW it was fixed (shown to the citizen + on the public receipt) and
+        # SHOULD attach an AFTER photo (shown next to the citizen's BEFORE photo)
+        resolution_note = ""
+        if new_status == "Resolved":
+            resolution_note = (request.form.get("resolution_note") or "").strip()
+            if len(resolution_note) < 10:
+                flash("To mark Resolved, describe HOW the problem was fixed "
+                      "(min 10 characters) - the citizen sees this as the "
+                      "resolution proof.", "error")
+                return redirect(url_for("authority.complaint_admin", cid=c.id))
+            from app.services.uploads import UploadError, save_uploaded_photo
+            try:
+                after_name = save_uploaded_photo(request.files.get("resolution_photo"))
+            except UploadError as exc:
+                flash(f"Resolution photo rejected: {exc}", "error")
+                return redirect(url_for("authority.complaint_admin", cid=c.id))
+
         c.status = new_status
         if new_status == "Resolved":
             c.resolved_at = utcnow()
+            c.resolution_note = resolution_note
+            if after_name:
+                c.resolution_photo_filename = after_name
         elif old == "Resolved":
             c.resolved_at = None
         db.session.add(StatusHistory(complaint_id=c.id, status=new_status,
@@ -188,12 +210,15 @@ def update_status(cid):
         # the citizen notification carries the reference numbers as proof
         from app.services import official_referrals
         forwarded = official_referrals.forward_referrals(c)
-        notif_service.notify_status_change(
-            c, new_status, remark,
-            extra=(
-                "Official referral(s) forwarded: "
-                + official_referrals.referral_summary(c)
-            ) if forwarded else None)
+        extra = (
+            "Official referral(s) forwarded: "
+            + official_referrals.referral_summary(c)
+        ) if forwarded else None
+        if new_status == "Resolved" and c.resolution_note:
+            how = ("How it was fixed: " + c.resolution_note[:220]
+                   + (" ..." if len(c.resolution_note) > 220 else ""))
+            extra = (extra + "  |  " + how) if extra else how
+        notif_service.notify_status_change(c, new_status, remark, extra=extra)
         db.session.commit()
         flash(f"Status of {c.code} updated to {new_status}; the citizen was notified.",
               "success")
